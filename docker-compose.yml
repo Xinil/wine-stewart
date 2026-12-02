@@ -1,0 +1,25 @@
+services:
+  # Optional containerized Postgres 16.
+  # Ignored by default if you use an existing local/remote Postgres 16 server.
+  # Start explicitly with: pnpm db:docker:up
+  postgres:
+    image: postgres:16-alpine
+    container_name: wine_stewart_postgres
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wine_stewart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-wine_stewart}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - wine_stewart_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wine_stewart} -d ${POSTGRES_DB:-wine_stewart}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  wine_stewart_pgdata:

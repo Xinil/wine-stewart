@@ -12,3 +12,7 @@ const pool = new pg.Pool({
 });
 
 export const db = drizzle(pool, { schema });
+export { pool };
+
+/** Transaction handle type, for services that take `tx` as a parameter. */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];

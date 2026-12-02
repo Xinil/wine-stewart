@@ -11,7 +11,9 @@
     "db:studio": "pnpm --filter @wine-stewart/api db:studio",
     "dev:api": "pnpm --filter @wine-stewart/api dev",
     "dev:app": "pnpm --filter @wine-stewart/app start",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @wine-stewart/api test",
+    "test:watch": "pnpm --filter @wine-stewart/api test:watch"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

@@ -1,15 +1,16 @@
 {
-  "name": "wine-stewart-monorepo",
+  "name": "wine-stewart",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "db:up": "docker compose up -d postgres",
-    "db:down": "docker compose down",
-    "db:generate": "pnpm --filter @cellar/api db:generate",
-    "db:migrate": "pnpm --filter @cellar/api db:migrate",
-    "dev:api": "pnpm --filter @cellar/api dev",
-    "dev:app": "pnpm --filter @cellar/app start",
+    "db:docker:up": "docker compose --profile local-db up -d",
+    "db:docker:down": "docker compose --profile local-db down",
+    "db:generate": "pnpm --filter @wine-stewart/api db:generate",
+    "db:migrate": "pnpm --filter @wine-stewart/api db:migrate",
+    "db:studio": "pnpm --filter @wine-stewart/api db:studio",
+    "dev:api": "pnpm --filter @wine-stewart/api dev",
+    "dev:app": "pnpm --filter @wine-stewart/app start",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {

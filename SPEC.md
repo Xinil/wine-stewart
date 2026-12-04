@@ -33,3 +33,8 @@
 1. **Home:** Inventory selector, Total Valuation, Bottle Stats (by color/varietal/ready-to-drink), Quick Add & Quick Consume modals, Recent Activity feed.
 2. **Inventory:** Responsive single-scroll list with search (Producer, Name, Varietal, Slot Code), status filter (`In Stock` / `Consumed` / `Ordered`), color/unit filter chips, multi-column sort, and Wine Detail drawer (active slot badges, Move button, purchase history, consumption history, My 1–10 Reviews vs. Shared Member Reviews).
 3. **Profile:** Dynamic Backend API URL config, Login/Register, Inventory Switcher, Storage Unit Builder, User/Member Invite generator.
+
+## 6. Unraid & Docker Deployment Architecture
+- **Unified Image (`Dockerfile`):** Multi-stage Node 22 Alpine build compiling `@wine-stewart/shared`, `@wine-stewart/api`, and static Expo Web (`npx expo export --platform web`), bundled into one lightweight runtime container exposing port `4000`.
+- **Database Flexibility on Unraid:** Connects via `DATABASE_URL` to an existing Unraid PostgreSQL 16 container (e.g., `postgresql://user:pass@192.168.1.x:5432/wine_stewart`) or an optional Compose `local-db` profile.
+- **Unraid Template (`unraid/wine-stewart.xml`):** Community Applications / DockerMan XML template mapping WebUI (`http://[IP]:[PORT:4000]`) and required Unraid variables.

@@ -79,11 +79,34 @@ same inventory. `planStorageSlots()` in `@wine-stewart/shared` produces the same
 Consuming by `slotDisplayCode` returns `409 AMBIGUOUS_SLOT` with a `candidates` array when the slot
 holds more than one in-stock bottle; retry with one of those `bottleId` values.
 
-## Deployment (Unraid)
+## Deployment
 
-- `RUN_MIGRATIONS=true` applies pending Drizzle migrations at boot, before the server listens.
-- `NODE_ENV=production` serves `apps/app/dist` (or `WEB_DIST_DIR`) at `/` with an SPA fallback.
-- Configuration comes from environment variables only; `.env` files are not required in containers.
+The repo ships a multi-stage `Dockerfile` that builds the shared package, the API and the Expo Web
+export, then runs a single production image: API under `/api`, static web bundle at `/`, port 4000.
+
+```bash
+cp .env.example .env      # DATABASE_URL + JWT_SECRET (32+ chars)
+docker compose up -d --build app
+```
+
+The compose `postgres` service stays behind the `local-db` profile, so the app talks to your existing
+PostgreSQL 16 server unless you explicitly run `pnpm db:docker:up`.
+
+Runtime knobs:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | required | PostgreSQL 16 connection string |
+| `JWT_SECRET` | required | 32+ character signing secret |
+| `RUN_MIGRATIONS` | `true` in the image | apply Drizzle migrations before listening |
+| `STATIC_WEB_DIR` | `apps/app/dist` | Expo Web bundle served at `/` |
+| `ALLOW_PUBLIC_SIGNUP` | `false` | keep the instance invite-only |
+| `TZ` | `UTC` | container timezone |
+
+In production Express serves `index.html` for any non-`/api` path, so Expo Router deep links work
+when the app is opened from `http://<unraid-ip>:4000/inventory`. Unraid specifics — Compose Manager
+stack, GHCR image plus DockerMan template, first-run checklist and troubleshooting — are in
+[`unraid/README.md`](unraid/README.md).
 
 ## App (Expo)
 

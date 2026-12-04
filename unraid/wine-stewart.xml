@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>wine-stewart</Name>
+  <Repository>ghcr.io/xinil/wine-stewart:latest</Repository>
+  <Registry>https://github.com/Xinil/wine-stewart/pkgs/container/wine-stewart</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Xinil/wine-stewart/issues</Support>
+  <Project>https://github.com/Xinil/wine-stewart</Project>
+  <Overview>Wine Stewart is a self-hosted wine cellar tracker. The container serves both the API and the Expo Web app from port 4000, so the whole app is reachable at http://[IP]:[PORT:4000] with no extra web server. It connects to your existing PostgreSQL 16 server and applies schema migrations on startup when RUN_MIGRATIONS=true. The first account created becomes the instance admin; everyone after needs an invite.</Overview>
+  <Category>Productivity: Other</Category>
+  <WebUI>http://[IP]:[PORT:4000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/Xinil/wine-stewart/main/unraid/wine-stewart.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/Xinil/wine-stewart/main/apps/app/assets/images/icon.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="WebUI Port" Target="4000" Default="4000" Mode="tcp" Description="Port the container listens on. Open the UI at http://[UNRAID-IP]:[PORT:4000]/" Type="Port" Display="always" Required="true" Mask="false">4000</Config>
+  <Config Name="DATABASE_URL" Target="DATABASE_URL" Default="" Mode="" Description="PostgreSQL 16 connection string. Use the host name or LAN IP of your database container, never localhost from inside a container. Example: postgresql://wine_stewart:password@192.168.1.10:5432/wine_stewart" Type="Variable" Display="always" Required="true" Mask="true">postgresql://wine_stewart:password@192.168.1.10:5432/wine_stewart</Config>
+  <Config Name="JWT_SECRET" Target="JWT_SECRET" Default="" Mode="" Description="Signing secret for session tokens. At least 32 characters; generate one with: openssl rand -base64 48" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="ALLOW_PUBLIC_SIGNUP" Target="ALLOW_PUBLIC_SIGNUP" Default="false" Mode="" Description="false keeps the instance invite-only. The very first account is always allowed and becomes the instance admin." Type="Variable" Display="always" Required="false" Mask="false">false</Config>
+  <Config Name="RUN_MIGRATIONS" Target="RUN_MIGRATIONS" Default="true" Mode="" Description="Apply pending Drizzle migrations on every container start. Leave true so image updates migrate the schema automatically." Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="TZ" Target="TZ" Default="UTC" Mode="" Description="Timezone for container logs and timestamps, e.g. America/Los_Angeles." Type="Variable" Display="always" Required="false" Mask="false">UTC</Config>
+</Container>

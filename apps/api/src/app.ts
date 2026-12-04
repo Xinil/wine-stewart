@@ -12,9 +12,12 @@ import { authRouter } from "./routes/auth.js";
 import { invitesRouter } from "./routes/invites.js";
 import { inventoriesRouter } from "./routes/inventories.js";
 
-/** apps/app/dist, or WEB_DIST_DIR when the bundle lives elsewhere in the container. */
+/**
+ * Static Expo Web bundle. `STATIC_WEB_DIR` wins (Docker sets it explicitly), then `WEB_DIST_DIR`
+ * for backwards compatibility, then the sibling app package's compiled dist.
+ */
 function webDistFolder(): string {
-  const configured = process.env.WEB_DIST_DIR?.trim();
+  const configured = process.env.STATIC_WEB_DIR?.trim() || process.env.WEB_DIST_DIR?.trim();
   if (configured) return resolve(configured);
   return resolve(dirname(fileURLToPath(import.meta.url)), "../../app/dist");
 }

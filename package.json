@@ -9,12 +9,15 @@
     "db:generate": "pnpm --filter @wine-stewart/api db:generate",
     "db:migrate": "pnpm --filter @wine-stewart/api db:migrate",
     "db:studio": "pnpm --filter @wine-stewart/api db:studio",
-    "dev:api": "pnpm --filter @wine-stewart/api dev",
+    "build": "pnpm --filter @wine-stewart/shared build && pnpm --filter @wine-stewart/api build",
+    "dev:api": "pnpm --filter @wine-stewart/shared build && pnpm --filter @wine-stewart/api dev",
     "dev:app": "pnpm --filter @wine-stewart/app start",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @wine-stewart/api test",
+    "typecheck": "pnpm --filter @wine-stewart/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @wine-stewart/shared build && pnpm --filter @wine-stewart/api test",
     "test:watch": "pnpm --filter @wine-stewart/api test:watch",
-    "build:web": "pnpm --filter @wine-stewart/app build:web"
+    "build:web": "pnpm --filter @wine-stewart/shared build && pnpm --filter @wine-stewart/app build:web",
+    "docker:build": "docker build -t wine-stewart:local .",
+    "docker:up": "docker compose up -d --build app"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

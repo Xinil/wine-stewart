@@ -1,0 +1,22 @@
+node_modules
+**/node_modules
+
+# Build output is regenerated inside the builder stage.
+dist
+**/dist
+.expo
+**/.expo
+
+.git
+.gitignore
+.github
+.vscode
+
+.env
+.env.*
+!.env.example
+
+*.log
+apps/app/.expo
+unraid
+README.md

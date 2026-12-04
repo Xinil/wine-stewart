@@ -1,7 +1,24 @@
 services:
-  # Optional containerized Postgres 16.
-  # Ignored by default if you use an existing local/remote Postgres 16 server.
-  # Start explicitly with: pnpm db:docker:up
+  # Unified Wine Stewart container: Express API + Expo Web on port 4000, talking to an
+  # existing PostgreSQL 16 server (Unraid container, NAS host or remote instance).
+  app:
+    image: wine-stewart:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: wine-stewart
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-4000}:4000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to your PostgreSQL 16 connection string}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to at least 32 characters}
+      ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      TZ: ${TZ:-UTC}
+
+  # Optional containerized Postgres 16 for local development only.
+  # Never started by `docker compose up`: pnpm db:docker:up passes --profile local-db.
   postgres:
     image: postgres:16-alpine
     container_name: wine_stewart_postgres

@@ -65,13 +65,79 @@ export const ShelfConfigSchema = z.object({
   bulkCapacity: z.number().int().min(1).max(200).optional(), // For loose shelves
 });
 
-export const CreateStorageUnitSchema = z.object({
-  name: z.string().min(1).max(100), // e.g., "Main Cellar", "Wine Fridge"
-  shortPrefix: z.string().max(20).default(""), // "" -> "K 3", "Main" -> "Main K 3", "Fridge" -> "Fridge S1-P2"
-  unitType: StorageUnitTypeEnum,
-  gridColumns: z.array(GridColumnConfigSchema).optional(),
-  shelves: z.array(ShelfConfigSchema).optional(),
-});
+export const CreateStorageUnitSchema = z
+  .object({
+    name: z.string().min(1).max(100), // e.g., "Main Cellar", "Wine Fridge"
+    shortPrefix: z.string().max(20).default(""), // "" -> "K 3", "Main" -> "Main K 3", "Fridge" -> "Fridge S1-P2"
+    unitType: StorageUnitTypeEnum,
+    gridColumns: z.array(GridColumnConfigSchema).optional(),
+    shelves: z.array(ShelfConfigSchema).optional(),
+  })
+  .superRefine((unit, ctx) => {
+    const columns = unit.gridColumns ?? [];
+    const shelves = unit.shelves ?? [];
+
+    if (unit.unitType === "grid") {
+      if (columns.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["gridColumns"],
+          message: "grid units need at least one column",
+        });
+      }
+      if (shelves.length > 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shelves"],
+          message: "grid units use gridColumns, not shelves",
+        });
+      }
+      const labels = columns.map((column) => column.columnLabel.trim().toLowerCase());
+      if (new Set(labels).size !== labels.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["gridColumns"],
+          message: "column labels must be unique within a unit",
+        });
+      }
+    }
+
+    if (unit.unitType === "shelf_depth") {
+      if (shelves.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shelves"],
+          message: "shelf units need at least one shelf",
+        });
+      }
+      const labels = shelves.map((shelf) => shelf.shelfLabel.trim().toLowerCase());
+      if (new Set(labels).size !== labels.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shelves"],
+          message: "shelf labels must be unique within a unit",
+        });
+      }
+    }
+
+    shelves.forEach((shelf, index) => {
+      if (!shelf.positions && !shelf.bulkCapacity) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shelves", index],
+          message: "each shelf needs positions (front-to-back) or bulkCapacity",
+        });
+      }
+      if (shelf.positions && shelf.bulkCapacity) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shelves", index],
+          message: "a shelf is either positions or bulkCapacity, not both",
+        });
+      }
+    });
+  });
+export type CreateStorageUnitInput = z.infer<typeof CreateStorageUnitSchema>;
 
 export const CreateWineSchema = z.object({
   producer: z.string().min(1).max(200),
@@ -176,4 +242,222 @@ export type InventoryListResponse = MembershipSummary[];
 
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: unknown };
+}
+
+export type AddPurchaseAndBottlesInput = z.infer<typeof AddPurchaseAndBottlesSchema>;
+export type MoveBottleInput = z.infer<typeof MoveBottleSchema>;
+export type ConsumeBottleInput = z.infer<typeof ConsumeBottleSchema>;
+export type UpsertReviewInput = z.infer<typeof UpsertReviewSchema>;
+
+// ---- Storage slot planning (shared so the app can preview codes the API will create) ----
+export interface StorageSlotPlanItem {
+  displayCode: string;
+  coordPrimary: string;
+  coordSecondary: number | null;
+  depthPosition: number | null;
+  capacity: number;
+}
+
+interface BaseSlot {
+  baseCode: string;
+  coordPrimary: string;
+  coordSecondary: number | null;
+  depthPosition: number | null;
+  capacity: number;
+}
+
+function baseSlotsFor(unit: CreateStorageUnitInput): BaseSlot[] {
+  const slots: BaseSlot[] = [];
+
+  if (unit.unitType === "grid") {
+    for (const column of unit.gridColumns ?? []) {
+      const label = column.columnLabel.trim();
+      for (let row = 1; row <= column.rowCount; row += 1) {
+        slots.push({
+          baseCode: `${label} ${row}`,
+          coordPrimary: label,
+          coordSecondary: row,
+          depthPosition: null,
+          capacity: 1,
+        });
+      }
+    }
+    return slots;
+  }
+
+  for (const shelf of unit.shelves ?? []) {
+    const label = shelf.shelfLabel.trim();
+    if (shelf.positions) {
+      for (let depth = 1; depth <= shelf.positions; depth += 1) {
+        slots.push({
+          baseCode: `${label}-P${depth}`,
+          coordPrimary: label,
+          coordSecondary: null,
+          depthPosition: depth,
+          capacity: 1,
+        });
+      }
+    } else if (shelf.bulkCapacity) {
+      slots.push({
+        baseCode: label,
+        coordPrimary: label,
+        coordSecondary: null,
+        depthPosition: null,
+        capacity: shelf.bulkCapacity,
+      });
+    }
+  }
+
+  return slots;
+}
+
+/**
+ * SPEC.md section 3: clean codes ("K 3") by default, prefixed when shortPrefix is set,
+ * or auto-prefixed with the unit name when a blank prefix would collide with another unit.
+ */
+export function planStorageSlots(
+  unit: CreateStorageUnitInput,
+  existingDisplayCodes: readonly string[] = []
+): StorageSlotPlanItem[] {
+  const existing = new Set(existingDisplayCodes.map((code) => code.trim().toLowerCase()));
+  const bases = baseSlotsFor(unit);
+  const prefix = unit.shortPrefix.trim();
+  const collides = bases.some((slot) => existing.has(slot.baseCode.toLowerCase()));
+  const effectivePrefix = prefix || (collides ? unit.name.trim() : "");
+
+  return bases.map(({ baseCode, ...rest }) => ({
+    ...rest,
+    displayCode: effectivePrefix ? `${effectivePrefix} ${baseCode}` : baseCode,
+  }));
+}
+
+// ---- Phase 3 API contracts ----
+export interface StorageSlotSummary {
+  id: string;
+  displayCode: string;
+  coordPrimary: string;
+  coordSecondary: number | null;
+  depthPosition: number | null;
+  capacity: number;
+  inStockCount: number;
+}
+
+export interface StorageUnitSummary {
+  id: string;
+  name: string;
+  shortPrefix: string;
+  unitType: StorageUnitType;
+  slots: StorageSlotSummary[];
+}
+
+export type StorageUnitListResponse = StorageUnitSummary[];
+
+export interface WineListItem {
+  id: string;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  color: WineColor;
+  varietal: string;
+  country: string | null;
+  region: string | null;
+  appellation: string | null;
+  drinkFrom: number | null;
+  drinkBy: number | null;
+  inStockCount: number;
+  orderedCount: number;
+  consumedCount: number;
+  /** Weighted average price per bottle across all purchases, null when unpurchased. */
+  avgPrice: number | null;
+  slotBadges: string[];
+  myRating: number | null;
+  sharedAvgRating: number | null;
+}
+
+export type WineListResponse = WineListItem[];
+
+export interface PurchaseSummary {
+  id: string;
+  purchaseDate: string;
+  pricePerBottle: number;
+  quantityBought: number;
+  purchaseLocation: string | null;
+  notes: string | null;
+}
+
+export interface BottleSummary {
+  id: string;
+  wineId: string;
+  status: BottleStatus;
+  sizeMl: number;
+  slotDisplayCode: string | null;
+  addedAt: string;
+  consumedAt: string | null;
+  removalReason: RemovalReason | null;
+  occasionNote: string | null;
+}
+
+export interface ReviewSummary {
+  id: string;
+  wineId: string;
+  bottleId: string | null;
+  userId: string;
+  displayName: string;
+  rating: number;
+  description: string;
+  reviewDate: string;
+  createdAt: string;
+}
+
+export interface WineDetailResponse {
+  wine: WineListItem;
+  purchases: PurchaseSummary[];
+  bottles: BottleSummary[];
+  reviews: { mine: ReviewSummary[]; shared: ReviewSummary[] };
+}
+
+export interface AddBottlesResponse {
+  wine: WineListItem;
+  purchase: PurchaseSummary;
+  bottles: BottleSummary[];
+  unplacedCount: number;
+}
+
+export interface MoveBottleResponse {
+  bottle: BottleSummary;
+}
+
+export interface ConsumeBottleResponse {
+  bottle: BottleSummary;
+  review: ReviewSummary | null;
+}
+
+export interface ConsumeCandidate {
+  bottleId: string;
+  wineId: string;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  addedAt: string;
+}
+
+export interface ActivityItem {
+  type: "bottle_added" | "bottle_consumed" | "review";
+  at: string;
+  wineId: string;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  userId: string | null;
+  displayName: string | null;
+  detail: string | null;
+}
+
+export interface InventorySummaryResponse {
+  valuation: { total: number; bottleCount: number };
+  counts: { inStock: number; ordered: number; consumed: number };
+  byColor: { color: WineColor; count: number }[];
+  byUnit: { storageUnitId: string | null; unitName: string; count: number }[];
+  drinkingWindow: { ready: number; tooYoung: number; pastPeak: number; unknown: number; currentYear: number };
+  recentActivity: ActivityItem[];
 }

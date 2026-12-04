@@ -26,20 +26,20 @@ export class ApiError extends Error {
     return new ApiError(400, "VALIDATION_ERROR", message, details);
   }
 
-  static unauthorized(message = "Authentication required", code = "UNAUTHENTICATED"): ApiError {
-    return new ApiError(401, code, message);
+  static unauthorized(message = "Authentication required", code = "UNAUTHENTICATED", details?: unknown): ApiError {
+    return new ApiError(401, code, message, details);
   }
 
-  static forbidden(message = "You do not have access to this resource", code = "FORBIDDEN"): ApiError {
-    return new ApiError(403, code, message);
+  static forbidden(message = "You do not have access to this resource", code = "FORBIDDEN", details?: unknown): ApiError {
+    return new ApiError(403, code, message, details);
   }
 
-  static notFound(message = "Not found", code = "NOT_FOUND"): ApiError {
-    return new ApiError(404, code, message);
+  static notFound(message = "Not found", code = "NOT_FOUND", details?: unknown): ApiError {
+    return new ApiError(404, code, message, details);
   }
 
-  static conflict(message = "Request conflicts with the current state", code = "CONFLICT"): ApiError {
-    return new ApiError(409, code, message);
+  static conflict(message = "Request conflicts with the current state", code = "CONFLICT", details?: unknown): ApiError {
+    return new ApiError(409, code, message, details);
   }
 
   toBody(): { error: { code: string; message: string; details?: unknown } } {
@@ -70,6 +70,14 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (pgCode === "23505") {
     res.status(409).json({
       error: { code: "UNIQUE_VIOLATION", message: "That record already exists" },
+    });
+    return;
+  }
+
+  // Invalid UUID reaching Postgres (defensive; routes validate params first).
+  if (pgCode === "22P02") {
+    res.status(400).json({
+      error: { code: "INVALID_ID", message: "One of the supplied identifiers is not valid" },
     });
     return;
   }

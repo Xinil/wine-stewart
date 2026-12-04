@@ -22,7 +22,7 @@ describe("POST /auth/register - first-user bootstrap", () => {
     expect(response.body.user.isInstanceAdmin).toBe(true);
     expect(typeof response.body.token).toBe("string");
 
-    const me = await request(app).get("/auth/me").set(auth(response.body.token));
+    const me = await request(app).get("/api/auth/me").set(auth(response.body.token));
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBe("admin@example.com");
     expect(me.body.memberships).toHaveLength(1);
@@ -101,7 +101,7 @@ describe("POST /auth/register - invite lock", () => {
     await createInvitedUser(admin.token, "dup@example.com");
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "dup@example.com" });
 
@@ -138,7 +138,7 @@ describe("POST /auth/register - invite lock", () => {
     expect(response.status).toBe(201);
     expect(response.body.user.isInstanceAdmin).toBe(false);
 
-    const me = await request(app).get("/auth/me").set(auth(response.body.token));
+    const me = await request(app).get("/api/auth/me").set(auth(response.body.token));
     expect(me.body.memberships).toHaveLength(0);
   });
 });
@@ -152,7 +152,7 @@ describe("POST /auth/login", () => {
     const admin = await bootstrapAdmin();
 
     const response = await request(app)
-      .post("/auth/login")
+      .post("/api/auth/login")
       .send({ email: "admin@example.com", password: PASSWORD });
 
     expect(response.status).toBe(200);
@@ -164,13 +164,13 @@ describe("POST /auth/login", () => {
     await bootstrapAdmin();
 
     const wrongPassword = await request(app)
-      .post("/auth/login")
+      .post("/api/auth/login")
       .send({ email: "admin@example.com", password: "not-the-password" });
     expect(wrongPassword.status).toBe(401);
     expect(wrongPassword.body.error.code).toBe("INVALID_CREDENTIALS");
 
     const unknown = await request(app)
-      .post("/auth/login")
+      .post("/api/auth/login")
       .send({ email: "nobody@example.com", password: PASSWORD });
     expect(unknown.status).toBe(401);
     expect(unknown.body.error.code).toBe("INVALID_CREDENTIALS");
@@ -179,13 +179,13 @@ describe("POST /auth/login", () => {
 
 describe("GET /auth/me", () => {
   it("requires a bearer token", async () => {
-    const response = await request(app).get("/auth/me");
+    const response = await request(app).get("/api/auth/me");
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("UNAUTHENTICATED");
   });
 
   it("rejects a malformed token", async () => {
-    const response = await request(app).get("/auth/me").set(auth("garbage"));
+    const response = await request(app).get("/api/auth/me").set(auth("garbage"));
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("INVALID_TOKEN");
   });
@@ -195,7 +195,7 @@ describe("GET /auth/me", () => {
     const invited = await createInvitedUser(admin.token, "gone@example.com");
     await db.delete(users).where(eq(users.id, invited.user.id));
 
-    const response = await request(app).get("/auth/me").set(auth(invited.token));
+    const response = await request(app).get("/api/auth/me").set(auth(invited.token));
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("ACCOUNT_MISSING");
   });
@@ -207,19 +207,19 @@ describe("GET /inventories", () => {
     const member = await createInvitedUser(admin.token, "member@example.com");
     await addExistingMember(admin.token, admin.inventoryId, "member@example.com", "viewer");
 
-    const adminList = await request(app).get("/inventories").set(auth(admin.token));
+    const adminList = await request(app).get("/api/inventories").set(auth(admin.token));
     expect(adminList.status).toBe(200);
     expect(adminList.body).toHaveLength(1);
     expect(adminList.body[0].role).toBe("owner");
     expect(adminList.body[0].memberCount).toBe(2);
 
-    const memberList = await request(app).get("/inventories").set(auth(member.token));
+    const memberList = await request(app).get("/api/inventories").set(auth(member.token));
     expect(memberList.body).toHaveLength(1);
     expect(memberList.body[0].inventoryId).toBe(admin.inventoryId);
     expect(memberList.body[0].role).toBe("viewer");
 
     const stranger = await createInvitedUser(admin.token, "stranger@example.com");
-    const strangerList = await request(app).get("/inventories").set(auth(stranger.token));
+    const strangerList = await request(app).get("/api/inventories").set(auth(stranger.token));
     expect(strangerList.body).toHaveLength(0);
   });
 });
@@ -229,7 +229,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapAdmin();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "Newcomer@Example.com" });
 
@@ -246,7 +246,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapWithInventory();
 
     const inviteResponse = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "viewer@example.com", inventoryId: admin.inventoryId, role: "viewer" });
     expect(inviteResponse.status).toBe(201);
@@ -259,7 +259,7 @@ describe("POST /invites", () => {
     expect(registered.status).toBe(201);
     expect(registered.body.user.isInstanceAdmin).toBe(false);
 
-    const list = await request(app).get("/inventories").set(auth(registered.body.token));
+    const list = await request(app).get("/api/inventories").set(auth(registered.body.token));
     expect(list.body).toHaveLength(1);
     expect(list.body[0].inventoryId).toBe(admin.inventoryId);
     expect(list.body[0].role).toBe("viewer");
@@ -269,7 +269,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapWithInventory();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "default-role@example.com", inventoryId: admin.inventoryId });
 
@@ -282,7 +282,7 @@ describe("POST /invites", () => {
     const existing = await createInvitedUser(admin.token, "existing@example.com");
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "existing@example.com", inventoryId: admin.inventoryId, role: "editor" });
 
@@ -291,7 +291,7 @@ describe("POST /invites", () => {
     expect(response.body.member.userId).toBe(existing.user.id);
     expect(response.body.member.role).toBe("editor");
 
-    const list = await request(app).get("/inventories").set(auth(existing.token));
+    const list = await request(app).get("/api/inventories").set(auth(existing.token));
     expect(list.body[0].role).toBe("editor");
   });
 
@@ -301,7 +301,7 @@ describe("POST /invites", () => {
     await addExistingMember(admin.token, admin.inventoryId, "promote@example.com", "viewer");
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "promote@example.com", inventoryId: admin.inventoryId, role: "editor" });
 
@@ -313,7 +313,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapWithInventory();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "admin@example.com", inventoryId: admin.inventoryId, role: "viewer" });
 
@@ -327,7 +327,7 @@ describe("POST /invites", () => {
     await addExistingMember(admin.token, admin.inventoryId, "editor@example.com", "editor");
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(editor.token))
       .send({ email: "friend@example.com" });
 
@@ -341,7 +341,7 @@ describe("POST /invites", () => {
     await addExistingMember(admin.token, admin.inventoryId, "editor@example.com", "editor");
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(editor.token))
       .send({ email: "friend@example.com", inventoryId: admin.inventoryId, role: "viewer" });
 
@@ -353,7 +353,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapAdmin();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "friend@example.com", role: "viewer" });
 
@@ -365,7 +365,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapWithInventory();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({ email: "friend@example.com", inventoryId: admin.inventoryId, role: "owner" });
 
@@ -377,7 +377,7 @@ describe("POST /invites", () => {
     const admin = await bootstrapAdmin();
 
     const response = await request(app)
-      .post("/invites")
+      .post("/api/invites")
       .set(auth(admin.token))
       .send({
         email: "friend@example.com",
@@ -389,7 +389,7 @@ describe("POST /invites", () => {
   });
 
   it("requires authentication", async () => {
-    const response = await request(app).post("/invites").send({ email: "friend@example.com" });
+    const response = await request(app).post("/api/invites").send({ email: "friend@example.com" });
     expect(response.status).toBe(401);
   });
 });

@@ -6,7 +6,7 @@ Zod contracts in `@wine-stewart/shared`.
 ## Layout
 
 ```
-apps/api            Express 5 API (auth, invites, inventories; cellar features next)
+apps/api            Express 5 API (auth, invites, storage, wines, bottles, reviews, reports)
 apps/app            Expo app (React Native + web) - not started yet
 packages/shared     Zod schemas + API types shared by both
 ```
@@ -20,7 +20,7 @@ cp .env.example .env          # set DATABASE_URL and a 32+ char JWT_SECRET
 createdb wine_stewart
 pnpm install
 pnpm db:migrate               # applies apps/api/drizzle
-pnpm dev:api                  # http://localhost:4000
+pnpm dev:api                  # http://localhost:4000/api/health
 ```
 
 Optionally start the bundled Postgres instead of using your own:
@@ -39,18 +39,29 @@ Optionally start the bundled Postgres instead of using your own:
 Membership in `inventory_members` is the only way into inventory data; instance admin is a separate
 instance-level flag and does not grant cellar access.
 
-## API (Phase 2)
+## API
 
+Every route is mounted under `/api`, so production Express can serve the Expo Web bundle at `/`.
 All errors use `{ "error": { "code", "message", "details?" } }`. Send `Authorization: Bearer <jwt>`.
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | anyone | `{ email, password, displayName, inviteToken? }` -> `201 { token, user }` |
-| POST | `/auth/login` | anyone | `{ email, password }` -> `200 { token, user }` |
-| GET | `/auth/me` | authenticated | `{ user, memberships }` |
-| GET | `/inventories` | authenticated | Inventories the caller belongs to, with role + member count |
-| POST | `/invites` | instance admin, or inventory owner | `{ email, inventoryId?, role?, expiresInDays? }` |
+| POST | `/api/auth/register` | anyone | `{ email, password, displayName, inviteToken? }` -> `201 { token, user }` |
+| POST | `/api/auth/login` | anyone | `{ email, password }` -> `200 { token, user }` |
+| GET | `/api/auth/me` | authenticated | `{ user, memberships }` |
+| GET | `/api/inventories` | authenticated | Inventories the caller belongs to, with role + member count |
+| POST | `/api/invites` | instance admin, or inventory owner | `{ email, inventoryId?, role?, expiresInDays? }` |
 
+| GET | `/api/inventories/:inventoryId/storage-units` | all members | Units with slots and live in-stock counts |
+| POST | `/api/inventories/:inventoryId/storage-units` | owner, editor | Generates slots from `gridColumns` or `shelves` |
+| GET | `/api/inventories/:inventoryId/wines` | all members | Aggregated counts, slot badges, weighted price, ratings |
+| GET | `/api/inventories/:inventoryId/wines/:wineId` | all members | Purchases, bottles, my reviews vs shared reviews |
+| POST | `/api/inventories/:inventoryId/bottles/add` | owner, editor | New/existing wine + purchase + N bottles, capacity checked |
+| PATCH | `/api/inventories/:inventoryId/bottles/:bottleId/move` | owner, editor | `{ targetSlotDisplayCode }` |
+| POST | `/api/inventories/:inventoryId/bottles/consume` | owner, editor | `{ bottleId?, slotDisplayCode?, removalReason, occasionNote?, review? }` |
+| POST | `/api/inventories/:inventoryId/reviews` | all members | `{ wineId, bottleId?, rating 1-10, description }`, reviewer is the caller |
+| GET | `/api/inventories/:inventoryId/summary` | all members | Valuation, counts, colors, units, drinking window, activity |
+| GET | `/api/inventories/:inventoryId/export.csv` | all members | One CSV row per bottle |
 `POST /invites` returns either `201 { mode: "invite", invite }` (email not registered) or
 `200 { mode: "member_added", member }` (existing user added to the inventory immediately).
 Omitting `inventoryId` creates an account-only invite and is instance-admin only; an inventory-scoped
@@ -59,6 +70,19 @@ invite defaults to `viewer` and can never grant `owner`.
 Middleware for the next phase: `requireAuth`, `requireInstanceAdmin`, and
 `requireInventoryRole(...roles)` from `apps/api/src/middleware/`, with role sets
 `INVENTORY_READ_ROLES`, `INVENTORY_WRITE_ROLES`, `INVENTORY_OWNER_ROLES`, `REVIEW_WRITE_ROLES`.
+
+Storage codes follow SPEC.md section 3: clean codes (`K 3`, `S1-P2`) when a blank prefix is free,
+`shortPrefix` when set, and an automatic unit-name prefix when a blank prefix would collide in the
+same inventory. `planStorageSlots()` in `@wine-stewart/shared` produces the same plan client-side.
+
+Consuming by `slotDisplayCode` returns `409 AMBIGUOUS_SLOT` with a `candidates` array when the slot
+holds more than one in-stock bottle; retry with one of those `bottleId` values.
+
+## Deployment (Unraid)
+
+- `RUN_MIGRATIONS=true` applies pending Drizzle migrations at boot, before the server listens.
+- `NODE_ENV=production` serves `apps/app/dist` (or `WEB_DIST_DIR`) at `/` with an SPA fallback.
+- Configuration comes from environment variables only; `.env` files are not required in containers.
 
 ## Tests
 

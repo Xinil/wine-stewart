@@ -1,0 +1,307 @@
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import type {
+  AddBottlesResponse,
+  AddPurchaseAndBottlesInput,
+  WineDetailResponse,
+  WineListItem,
+} from "@wine-stewart/shared";
+import { db } from "../db/index.js";
+import { bottles, purchases, reviews, storageSlots, users, wines } from "../db/schema.js";
+import { ApiError } from "../http/errors.js";
+import { toBottleSummary, toPurchaseSummary, toReviewSummary, toWineListItem } from "./mappers.js";
+import { capacityError, countInStockInSlot } from "./slots.js";
+
+// Correlated subqueries must qualify the outer column by hand: unqualified "id" is
+// ambiguous with the inner bottles/storage_slots tables (Postgres 42702).
+const wineIdColumn = sql.raw('"wines"."id"');
+
+const wineFields = {
+  id: wines.id,
+  producer: wines.producer,
+  name: wines.name,
+  vintage: wines.vintage,
+  color: wines.color,
+  varietal: wines.varietal,
+  country: wines.country,
+  region: wines.region,
+  appellation: wines.appellation,
+  drinkFrom: wines.drinkFrom,
+  drinkBy: wines.drinkBy,
+};
+
+/** SPEC.md section 4 valuation math, plus per-user and shared ratings. */
+function wineAggregates(userId: string) {
+  return {
+    inStockCount: sql<number>`(
+      SELECT COUNT(*)::int FROM bottles b WHERE b.wine_id = ${wineIdColumn} AND b.status = 'in_stock'
+    )`,
+    orderedCount: sql<number>`(
+      SELECT COUNT(*)::int FROM bottles b WHERE b.wine_id = ${wineIdColumn} AND b.status = 'ordered'
+    )`,
+    consumedCount: sql<number>`(
+      SELECT COUNT(*)::int FROM bottles b WHERE b.wine_id = ${wineIdColumn} AND b.status = 'consumed'
+    )`,
+    avgPrice: sql<string | null>`(
+      SELECT SUM(p.price_per_bottle * p.quantity_bought) / NULLIF(SUM(p.quantity_bought), 0)
+      FROM purchases p WHERE p.wine_id = ${wineIdColumn}
+    )`,
+    slotBadges: sql<string[] | null>`(
+      SELECT ARRAY_AGG(DISTINCT s.display_code ORDER BY s.display_code)
+      FROM bottles b
+      JOIN storage_slots s ON s.id = b.slot_id
+      WHERE b.wine_id = ${wineIdColumn} AND b.status = 'in_stock'
+    )`,
+    myRating: sql<number | null>`(
+      SELECT r.rating FROM reviews r
+      WHERE r.wine_id = ${wineIdColumn} AND r.user_id = ${userId}
+      ORDER BY r.review_date DESC, r.created_at DESC
+      LIMIT 1
+    )`,
+    sharedAvgRating: sql<string | null>`(
+      SELECT AVG(r.rating) FROM reviews r WHERE r.wine_id = ${wineIdColumn}
+    )`,
+  };
+}
+
+const wineSelection = (userId: string) => ({ ...wineFields, ...wineAggregates(userId) });
+
+export async function listWines(inventoryId: string, userId: string): Promise<WineListItem[]> {
+  const rows = await db
+    .select(wineSelection(userId))
+    .from(wines)
+    .where(eq(wines.inventoryId, inventoryId))
+    .orderBy(asc(wines.producer), asc(wines.name), asc(sql`COALESCE(${wines.vintage}, 0)`));
+
+  return rows.map((row) => toWineListItem(row));
+}
+
+export async function getWineDetail(
+  inventoryId: string,
+  wineId: string,
+  userId: string
+): Promise<WineDetailResponse> {
+  const wineRows = await db
+    .select(wineSelection(userId))
+    .from(wines)
+    .where(and(eq(wines.id, wineId), eq(wines.inventoryId, inventoryId)))
+    .limit(1);
+
+  const wineRow = wineRows[0];
+  if (!wineRow) throw ApiError.notFound("Wine not found in this inventory", "WINE_NOT_FOUND");
+
+  const purchaseRows = await db
+    .select()
+    .from(purchases)
+    .where(and(eq(purchases.inventoryId, inventoryId), eq(purchases.wineId, wineId)))
+    .orderBy(desc(purchases.purchaseDate), desc(purchases.createdAt));
+
+  const bottleRows = await db
+    .select({
+      id: bottles.id,
+      wineId: bottles.wineId,
+      status: bottles.status,
+      sizeMl: bottles.sizeMl,
+      addedAt: bottles.addedAt,
+      consumedAt: bottles.consumedAt,
+      removalReason: bottles.removalReason,
+      occasionNote: bottles.occasionNote,
+      slotDisplayCode: storageSlots.displayCode,
+    })
+    .from(bottles)
+    .leftJoin(storageSlots, eq(storageSlots.id, bottles.slotId))
+    .where(and(eq(bottles.inventoryId, inventoryId), eq(bottles.wineId, wineId)))
+    .orderBy(desc(bottles.addedAt));
+
+  const reviewRows = await db
+    .select({
+      id: reviews.id,
+      wineId: reviews.wineId,
+      bottleId: reviews.bottleId,
+      userId: reviews.userId,
+      displayName: users.displayName,
+      rating: reviews.rating,
+      description: reviews.description,
+      reviewDate: reviews.reviewDate,
+      createdAt: reviews.createdAt,
+    })
+    .from(reviews)
+    .innerJoin(users, eq(users.id, reviews.userId))
+    .where(and(eq(reviews.inventoryId, inventoryId), eq(reviews.wineId, wineId)))
+    .orderBy(desc(reviews.reviewDate), desc(reviews.createdAt));
+
+  const summaries = reviewRows.map((row) => toReviewSummary(row));
+
+  return {
+    wine: toWineListItem(wineRow),
+    purchases: purchaseRows.map((row) => toPurchaseSummary(row)),
+    bottles: bottleRows.map((row) => toBottleSummary(row)),
+    reviews: {
+      mine: summaries.filter((review) => review.userId === userId),
+      shared: summaries.filter((review) => review.userId !== userId),
+    },
+  };
+}
+
+export async function addBottles(
+  inventoryId: string,
+  userId: string,
+  input: AddPurchaseAndBottlesInput
+): Promise<AddBottlesResponse> {
+  return db.transaction(async (tx) => {
+    let wineRow: typeof wines.$inferSelect | undefined;
+
+    if (input.wineId) {
+      const rows = await tx
+        .select()
+        .from(wines)
+        .where(and(eq(wines.id, input.wineId), eq(wines.inventoryId, inventoryId)))
+        .limit(1);
+      wineRow = rows[0];
+      if (!wineRow) throw ApiError.notFound("Wine not found in this inventory", "WINE_NOT_FOUND");
+    } else if (input.newWine) {
+      const rows = await tx
+        .insert(wines)
+        .values({
+          inventoryId,
+          producer: input.newWine.producer,
+          name: input.newWine.name,
+          vintage: input.newWine.vintage ?? null,
+          color: input.newWine.color,
+          varietal: input.newWine.varietal,
+          country: input.newWine.country ?? null,
+          region: input.newWine.region ?? null,
+          appellation: input.newWine.appellation ?? null,
+          drinkFrom: input.newWine.drinkFrom ?? null,
+          drinkBy: input.newWine.drinkBy ?? null,
+        })
+        .returning();
+      wineRow = rows[0];
+    }
+
+    if (!wineRow) throw ApiError.badRequest("Provide wineId or newWine", "WINE_REQUIRED");
+
+    const purchaseRows = await tx
+      .insert(purchases)
+      .values({
+        inventoryId,
+        wineId: wineRow.id,
+        purchaseDate: input.purchaseDate ?? new Date().toISOString().slice(0, 10),
+        pricePerBottle: input.pricePerBottle.toFixed(2),
+        quantityBought: input.quantityBought,
+        purchaseLocation: input.purchaseLocation ?? null,
+      })
+      .returning();
+
+    const purchase = purchaseRows[0];
+    if (!purchase) throw new Error("Failed to record purchase");
+
+    if (input.status === "ordered" && input.slotDisplayCodes.length > 0) {
+      throw ApiError.badRequest(
+        "Ordered bottles have no physical slot yet; omit slotDisplayCodes",
+        "SLOT_CODE_NOT_ALLOWED"
+      );
+    }
+
+    const codes =
+      input.status === "in_stock"
+        ? input.slotDisplayCodes.map((code) => code.trim()).filter(Boolean)
+        : [];
+
+    if (codes.length > input.quantityBought) {
+      throw ApiError.badRequest(
+        "More slot codes than bottles being added",
+        "SLOT_CODE_OVERFLOW",
+        { bottleCount: input.quantityBought, slotCodeCount: codes.length }
+      );
+    }
+
+    const slotRows: { id: string; displayCode: string; capacity: number }[] = [];
+
+    if (codes.length > 0) {
+      const uniqueCodes = [...new Set(codes.map((code) => code.toLowerCase()))];
+      const rows = await tx
+        .select({
+          id: storageSlots.id,
+          displayCode: storageSlots.displayCode,
+          capacity: storageSlots.capacity,
+        })
+        .from(storageSlots)
+        .where(
+          and(
+            eq(storageSlots.inventoryId, inventoryId),
+            inArray(sql`lower(${storageSlots.displayCode})`, uniqueCodes)
+          )
+        )
+        .for("update");
+      slotRows.push(...rows);
+
+      const byCode = new Map(rows.map((row) => [row.displayCode.trim().toLowerCase(), row]));
+      const requested = new Map<string, number>();
+
+      for (const code of codes) {
+        const slot = byCode.get(code.toLowerCase());
+        if (!slot) {
+          throw ApiError.notFound(
+            `No slot with code "${code}" in this inventory`,
+            "SLOT_NOT_FOUND",
+            { displayCode: code }
+          );
+        }
+        requested.set(slot.id, (requested.get(slot.id) ?? 0) + 1);
+      }
+
+      for (const slot of rows) {
+        const wanted = requested.get(slot.id) ?? 0;
+        if (wanted === 0) continue;
+        const occupied = await countInStockInSlot(tx, slot.id);
+        if (occupied + wanted > slot.capacity) {
+          throw capacityError(slot, occupied, wanted);
+        }
+      }
+    }
+
+    const slotIdByCode = new Map(
+      slotRows.map((row) => [row.displayCode.trim().toLowerCase(), row.id])
+    );
+
+    const bottleValues = Array.from({ length: input.quantityBought }, (_, index) => {
+      const code = codes[index];
+      return {
+        inventoryId,
+        wineId: wineRow.id,
+        purchaseId: purchase.id,
+        slotId: code ? slotIdByCode.get(code.toLowerCase()) ?? null : null,
+        sizeMl: input.sizeMl,
+        status: input.status,
+      };
+    });
+
+    const insertedBottles = await tx.insert(bottles).values(bottleValues).returning();
+    const slotCodeById = new Map(slotRows.map((row) => [row.id, row.displayCode]));
+
+    const bottleSummaries = insertedBottles.map((row) =>
+      toBottleSummary({
+        ...row,
+        slotDisplayCode: row.slotId ? slotCodeById.get(row.slotId) ?? null : null,
+      })
+    );
+
+    const refreshedRows = await tx
+      .select(wineSelection(userId))
+      .from(wines)
+      .where(eq(wines.id, wineRow.id))
+      .limit(1);
+
+    const refreshed = refreshedRows[0];
+    if (!refreshed) throw new Error("Wine disappeared during bottle intake");
+
+    return {
+      wine: toWineListItem(refreshed),
+      purchase: toPurchaseSummary(purchase),
+      bottles: bottleSummaries,
+      unplacedCount: bottleSummaries.filter(
+        (bottle) => bottle.status === "in_stock" && !bottle.slotDisplayCode
+      ).length,
+    };
+  });
+}

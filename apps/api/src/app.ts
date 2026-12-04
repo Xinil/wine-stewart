@@ -1,5 +1,8 @@
 // apps/api/src/app.ts
-import express, { type Express } from "express";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import express, { Router, type Express } from "express";
 import cors from "cors";
 import { sql } from "drizzle-orm";
 import { db } from "./db/index.js";
@@ -9,6 +12,13 @@ import { authRouter } from "./routes/auth.js";
 import { invitesRouter } from "./routes/invites.js";
 import { inventoriesRouter } from "./routes/inventories.js";
 
+/** apps/app/dist, or WEB_DIST_DIR when the bundle lives elsewhere in the container. */
+function webDistFolder(): string {
+  const configured = process.env.WEB_DIST_DIR?.trim();
+  if (configured) return resolve(configured);
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../../app/dist");
+}
+
 /** Builds the Express app without listening, so tests can drive it with supertest. */
 export function createApp(): Express {
   const app = express();
@@ -17,7 +27,10 @@ export function createApp(): Express {
   app.use(cors({ origin: corsOrigin() }));
   app.use(express.json({ limit: "1mb" }));
 
-  app.get("/health", async (_req, res) => {
+  // Everything the app calls lives under /api, so `/` stays free for the Expo Web bundle.
+  const api = Router();
+
+  api.get("/health", async (_req, res) => {
     try {
       await db.execute(sql`SELECT 1`);
       res.json({ app: "Wine Stewart API", status: "ok", database: "connected" });
@@ -27,9 +40,24 @@ export function createApp(): Express {
     }
   });
 
-  app.use("/auth", authRouter);
-  app.use("/invites", invitesRouter);
-  app.use("/inventories", inventoriesRouter);
+  api.use("/auth", authRouter);
+  api.use("/invites", invitesRouter);
+  api.use("/inventories", inventoriesRouter);
+
+  app.use("/api", api);
+
+  // Single-origin Unraid deployment: serve the Expo Web export at / with SPA fallback.
+  if (process.env.NODE_ENV === "production") {
+    const dist = webDistFolder();
+    if (existsSync(dist)) {
+      app.use(express.static(dist));
+      app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+        res.sendFile(resolve(dist, "index.html"));
+      });
+    } else {
+      console.warn(`[api] no Expo Web bundle at ${dist}; serving API only`);
+    }
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

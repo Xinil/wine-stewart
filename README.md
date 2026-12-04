@@ -7,7 +7,7 @@ Zod contracts in `@wine-stewart/shared`.
 
 ```
 apps/api            Express 5 API (auth, invites, storage, wines, bottles, reviews, reports)
-apps/app            Expo app (React Native + web) - not started yet
+apps/app            Expo app (React Native + web, Expo Router + TanStack Query)
 packages/shared     Zod schemas + API types shared by both
 ```
 
@@ -21,6 +21,7 @@ createdb wine_stewart
 pnpm install
 pnpm db:migrate               # applies apps/api/drizzle
 pnpm dev:api                  # http://localhost:4000/api/health
+pnpm dev:app                  # Expo dev server (press w for web)
 ```
 
 Optionally start the bundled Postgres instead of using your own:
@@ -83,6 +84,32 @@ holds more than one in-stock bottle; retry with one of those `bottleId` values.
 - `RUN_MIGRATIONS=true` applies pending Drizzle migrations at boot, before the server listens.
 - `NODE_ENV=production` serves `apps/app/dist` (or `WEB_DIST_DIR`) at `/` with an SPA fallback.
 - Configuration comes from environment variables only; `.env` files are not required in containers.
+
+## App (Expo)
+
+`apps/app` uses Expo Router with three tabs - Home, Inventory, Profile - and one responsive shell:
+a left rail at >= 768px, a bottom bar below that. Every screen is built from React Native
+primitives so desktop web, mobile web, iOS and Android share the same code.
+
+```bash
+pnpm --filter @wine-stewart/app start        # dev server
+pnpm build:web                              # static export to apps/app/dist
+```
+
+**Server URL resolution** (`src/lib/api-base.ts`):
+
+| Situation | Default |
+| --- | --- |
+| Web, served by the Express/Unraid host | `<origin>/api` (same-origin, no CORS) |
+| Web, Expo dev server on :8081 | `http://localhost:4000/api` |
+| Native dev with Metro on a LAN host | `http://<metro-host>:4000/api` |
+| Manual override (Login or Profile) | stored value wins |
+
+The token and the override live behind `src/lib/storage.ts` - `localStorage` on web,
+`expo-secure-store` on native - so credentials never sit in AsyncStorage on device.
+
+Profile hosts the Storage Unit Builder (grid, fridge shelves, bulk bins) with a live preview of the
+codes `planStorageSlots()` will create, plus member/invite management for owners and instance admins.
 
 ## Tests
 

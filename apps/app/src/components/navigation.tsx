@@ -1,0 +1,210 @@
+import { usePathname, useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../lib/auth-context";
+import { useIsDesktop } from "../lib/use-responsive";
+import { theme } from "../theme";
+import { InventorySwitcher } from "./inventory-switcher";
+
+type NavHref = "/home" | "/inventory" | "/profile";
+
+const NAV_ITEMS: { href: NavHref; label: string; monogram: string }[] = [
+  { href: "/home", label: "Home", monogram: "H" },
+  { href: "/inventory", label: "Inventory", monogram: "I" },
+  { href: "/profile", label: "Profile", monogram: "P" },
+];
+
+export function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <View style={styles.brand}>
+      <View style={styles.brandDot} />
+      <Text style={[styles.brandText, compact ? styles.brandTextCompact : null]}>Wine Stewart</Text>
+    </View>
+  );
+}
+
+function isActive(pathname: string, href: NavHref): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function SideRail() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, activeMembership } = useAuth();
+
+  return (
+    <View style={styles.rail}>
+      <View style={styles.railBrand}>
+        <Brand />
+        <Text style={styles.railTagline}>Cellar journal</Text>
+      </View>
+
+      <View style={styles.railNav}>
+        {NAV_ITEMS.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Pressable
+              key={item.href}
+              accessibilityRole="link"
+              accessibilityState={{ selected: active }}
+              onPress={() => router.push(item.href)}
+              style={({ pressed }) => [
+                styles.railItem,
+                active ? styles.railItemActive : null,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Text style={[styles.railMonogram, active ? styles.railMonogramActive : null]}>
+                {item.monogram}
+              </Text>
+              <Text style={[styles.railLabel, active ? styles.railLabelActive : null]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.railFooter}>
+        <Text style={styles.railUser} numberOfLines={1}>
+          {user?.displayName ?? "Signed in"}
+        </Text>
+        <Text style={styles.railMeta} numberOfLines={1}>
+          {activeMembership ? activeMembership.inventoryName : "No cellar"}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export function BottomBar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      {NAV_ITEMS.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Pressable
+            key={item.href}
+            accessibilityRole="link"
+            accessibilityState={{ selected: active }}
+            onPress={() => router.push(item.href)}
+            style={({ pressed }) => [
+              styles.bottomItem,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <View style={[styles.bottomDot, active ? styles.bottomDotActive : null]} />
+            <Text style={[styles.bottomLabel, active ? styles.bottomLabelActive : null]}>
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function AppHeader() {
+  const isDesktop = useIsDesktop();
+
+  return (
+    <View style={[styles.header, isDesktop ? styles.headerDesktop : null]}>
+      {isDesktop ? <Text style={styles.headerLabel}>Cellar overview</Text> : <Brand compact />}
+      <InventorySwitcher />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.accent },
+  brandText: { color: theme.colors.text, fontSize: theme.font.lg, fontWeight: "700", letterSpacing: -0.3 },
+  brandTextCompact: { fontSize: theme.font.md },
+
+  rail: {
+    width: 232,
+    borderRightWidth: 1,
+    borderRightColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: theme.space.md,
+    paddingVertical: theme.space.lg,
+    gap: theme.space.lg,
+  },
+  railBrand: { gap: 2, paddingHorizontal: theme.space.sm },
+  railTagline: { color: theme.colors.muted, fontSize: theme.font.xs },
+  railNav: { gap: 4 },
+  railItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.space.sm,
+    paddingVertical: 10,
+    paddingHorizontal: theme.space.sm,
+    borderRadius: theme.radius.md,
+    borderLeftWidth: 2,
+    borderLeftColor: "transparent",
+  },
+  railItemActive: { backgroundColor: theme.colors.surfaceAlt, borderLeftColor: theme.colors.accent },
+  railMonogram: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    textAlign: "center",
+    lineHeight: 24,
+    backgroundColor: theme.colors.surfaceAlt,
+    color: theme.colors.muted,
+    fontSize: theme.font.xs,
+    fontWeight: "700",
+    overflow: "hidden",
+  },
+  railMonogramActive: { backgroundColor: theme.colors.accent, color: theme.colors.accentText },
+  railLabel: { color: theme.colors.muted, fontSize: theme.font.sm, fontWeight: "600" },
+  railLabelActive: { color: theme.colors.text },
+  railFooter: {
+    marginTop: "auto",
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingTop: theme.space.md,
+    paddingHorizontal: theme.space.sm,
+  },
+  railUser: { color: theme.colors.text, fontSize: theme.font.sm, fontWeight: "600" },
+  railMeta: { color: theme.colors.muted, fontSize: theme.font.xs },
+
+  pressed: { opacity: 0.8 },
+
+  bottomBar: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+    paddingTop: 8,
+  },
+  bottomItem: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 6 },
+  bottomDot: { width: 18, height: 3, borderRadius: 2, backgroundColor: "transparent" },
+  bottomDotActive: { backgroundColor: theme.colors.accent },
+  bottomLabel: { color: theme.colors.muted, fontSize: theme.font.xs, fontWeight: "600" },
+  bottomLabelActive: { color: theme.colors.text },
+
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.space.sm,
+    paddingHorizontal: theme.space.lg,
+    paddingVertical: theme.space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+  },
+  headerDesktop: { paddingVertical: theme.space.md },
+  headerLabel: {
+    color: theme.colors.muted,
+    fontSize: theme.font.xs,
+    fontWeight: "700",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+  },
+});

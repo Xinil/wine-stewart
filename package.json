@@ -13,7 +13,8 @@
     "dev:app": "pnpm --filter @wine-stewart/app start",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter @wine-stewart/api test",
-    "test:watch": "pnpm --filter @wine-stewart/api test:watch"
+    "test:watch": "pnpm --filter @wine-stewart/api test:watch",
+    "build:web": "pnpm --filter @wine-stewart/app build:web"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

@@ -13,6 +13,10 @@ export type WineColor = z.infer<typeof WineColorEnum>;
 export const MemberRoleEnum = z.enum(["owner", "editor", "viewer"]);
 export type MemberRole = z.infer<typeof MemberRoleEnum>;
 
+// Roles that can be granted through an invite. Ownership is transferred, never invited.
+export const InviteRoleEnum = z.enum(["editor", "viewer"]);
+export type InviteRole = z.infer<typeof InviteRoleEnum>;
+
 export const StorageUnitTypeEnum = z.enum(["grid", "shelf_depth", "unstructured"]);
 export type StorageUnitType = z.infer<typeof StorageUnitTypeEnum>;
 
@@ -22,17 +26,32 @@ export type BottleStatus = z.infer<typeof BottleStatusEnum>;
 export const RemovalReasonEnum = z.enum(["drank", "gifted", "flawed", "other"]);
 export type RemovalReason = z.infer<typeof RemovalReasonEnum>;
 
+// Emails are matched case-insensitively, so normalize once at the edge (API + app both import this).
+const emailSchema = z
+  .string()
+  .email()
+  .transform((value) => value.trim().toLowerCase());
+
 export const RegisterSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(8),
   displayName: z.string().min(1).max(100),
   inviteToken: z.string().optional(),
 });
 
 export const LoginSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(1),
 });
+
+// Instance admins omit inventoryId (account-only invite); inventory owners must scope the invite.
+export const CreateInviteSchema = z.object({
+  email: emailSchema,
+  inventoryId: z.string().uuid().optional(),
+  role: InviteRoleEnum.optional(),
+  expiresInDays: z.number().int().min(1).max(90).default(7),
+});
+export type CreateInviteInput = z.infer<typeof CreateInviteSchema>;
 
 // Layout builder schemas for flexible cellars & fridges
 export const GridColumnConfigSchema = z.object({
@@ -108,3 +127,53 @@ export const UpsertReviewSchema = z.object({
   description: z.string().max(2000).default(""),
   reviewDate: z.string().date().optional(),
 });
+
+// ---- API response contracts (imported by apps/api and apps/app) ----
+export type RegisterInput = z.infer<typeof RegisterSchema>;
+export type LoginInput = z.infer<typeof LoginSchema>;
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  displayName: string;
+  isInstanceAdmin: boolean;
+  createdAt: string;
+}
+
+export interface MembershipSummary {
+  inventoryId: string;
+  inventoryName: string;
+  role: MemberRole;
+  memberCount: number;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: PublicUser;
+}
+
+export interface MeResponse {
+  user: PublicUser;
+  memberships: MembershipSummary[];
+}
+
+export interface InviteDetails {
+  token: string;
+  email: string;
+  expiresAt: string;
+  inventoryId: string | null;
+  role: InviteRole | null;
+}
+
+export type CreateInviteResponse =
+  | { mode: "invite"; invite: InviteDetails }
+  | {
+      mode: "member_added";
+      member: { inventoryId: string; userId: string; role: MemberRole; email: string; displayName: string };
+    };
+
+export type InventoryListResponse = MembershipSummary[];
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: unknown };
+}

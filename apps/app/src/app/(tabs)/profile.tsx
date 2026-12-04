@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Link } from "expo-router";
 import { InvitePanel } from "../../components/invite-panel";
 import { ServerUrlModal } from "../../components/server-url-modal";
 import { StorageUnitBuilder } from "../../components/storage-unit-builder";
@@ -106,6 +107,14 @@ export default function ProfileScreen() {
 
       <InvitePanel />
 
+      {/* AGPL section 13: network users get an offer of the corresponding source. */}
+      <View style={styles.license}>
+        <Muted>Wine Stewart · AGPL-3.0-or-later</Muted>
+        <Link href="https://github.com/Xinil/wine-stewart" style={styles.licenseLink}>
+          Source code
+        </Link>
+      </View>
+
       <ServerUrlModal visible={serverOpen} onClose={() => setServerOpen(false)} />
     </Screen>
   );
@@ -120,4 +129,12 @@ const styles = StyleSheet.create({
   serverValue: { color: theme.colors.text, fontSize: theme.font.sm, fontFamily: "monospace" },
   cellarRow: { justifyContent: "space-between", width: "100%", gap: theme.space.md },
   cellarName: { fontSize: theme.font.md, fontWeight: "600" },
+  license: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: theme.space.sm,
+    paddingVertical: theme.space.md,
+  },
+  licenseLink: { color: theme.colors.accent, fontSize: theme.font.xs, fontWeight: "600" },
 });

@@ -146,3 +146,22 @@ pnpm typecheck
 ```
 
 `pnpm typecheck` covers `src/` and `tests/` via `apps/api/tsconfig.test.json`.
+
+## License
+
+Wine Stewart — Copyright (C) 2026 Garrett Gyssler
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along with this program in
+[`LICENSE`](LICENSE). If not, see <https://www.gnu.org/licenses/>.
+
+Because Wine Stewart is network software, section 13 of the AGPL applies: if you run a modified
+version of it and let other people use it over a network, you must offer them the corresponding
+source code.

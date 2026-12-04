@@ -25,6 +25,10 @@ RUN pnpm --filter @wine-stewart/shared build \
 # ---- Stage 2: runtime image with production dependencies only ----
 FROM node:22-alpine AS runner
 
+LABEL org.opencontainers.image.title="Wine Stewart" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/Xinil/wine-stewart"
+
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 WORKDIR /app
 
@@ -41,7 +45,9 @@ COPY apps/app/package.json apps/app/
 RUN pnpm install --prod --frozen-lockfile --filter @wine-stewart/api --filter @wine-stewart/shared \
  && pnpm store prune
 
-# Runtime artifacts: compiled code, SQL migrations and the static web bundle.
+# Runtime artifacts: compiled code, SQL migrations, the static web bundle and the licence
+# that the AGPL requires us to convey with every distributed copy of the image.
+COPY LICENSE LICENSE
 COPY --from=builder /repo/packages/shared/dist packages/shared/dist
 COPY --from=builder /repo/apps/api/dist apps/api/dist
 COPY --from=builder /repo/apps/api/drizzle apps/api/drizzle

@@ -12,3 +12,7 @@
    - `owner` required for member management and deleting an inventory.
 5. **Cross-Platform Expo:** Build `apps/app` with React Native primitives (`View`, `Text`, `Pressable`, `FlatList`) so Desktop Web, Mobile Web, and iOS/Android share 100% of screens. Abstract auth token & API base URL storage behind a platform storage helper (`localStorage` on web, `expo-secure-store` on native).
 6. **Verification Gate:** Run `pnpm typecheck` at the end of every phase before summarizing changes.
+7. **Guardrail Reference & Unraid Deployment Rules**
+   - **Single-Origin Production Routing:** Prefix all backend API routes under `/api` (e.g., `/api/health`, `/api/auth/*`, `/api/inventories/*`). In production (`NODE_ENV=production`), Express serves the static Expo Web export (`apps/app/dist`) at `/` with an SPA fallback to `index.html`, eliminating cross-origin issues on Unraid LAN IPs (`http://<unraid-ip>:4000`).
+   - **Startup Migrations:** Provide programmatic Drizzle migration execution (`migrate(db, { migrationsFolder })`) gated behind `RUN_MIGRATIONS=true` on server boot so Unraid container updates automatically apply schema changes against an external or containerized PostgreSQL 16 database.
+   - **Unraid Container Hygiene:** Respect `TZ`, `API_PORT`, `DATABASE_URL`, `JWT_SECRET`, and `ALLOW_PUBLIC_SIGNUP` strictly from environment variables—never require `.env` files to exist inside production Docker containers.

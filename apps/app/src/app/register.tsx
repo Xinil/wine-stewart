@@ -1,14 +1,19 @@
 import { useState } from "react";
-import { Link, Redirect } from "expo-router";
+import { Link, Redirect, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ServerUrlModal } from "../components/server-url-modal";
 import { Banner, Button, Card, Muted, Row, Screen, TextField, Title } from "../components/ui";
 import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
+import { useBootstrapStatus } from "../lib/queries";
 import { theme } from "../theme";
 
 export default function RegisterScreen() {
   const { status, register, apiBaseUrl, bootstrapError } = useAuth();
+  const params = useLocalSearchParams<{ first?: string }>();
+  const bootstrap = useBootstrapStatus();
+  const firstRun = params.first === "1" || Boolean(bootstrap.data?.needsFirstUser);
+  const inviteRequired = Boolean(bootstrap.data && !bootstrap.data.needsFirstUser && !bootstrap.data.allowPublicSignup);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,20 +41,25 @@ export default function RegisterScreen() {
     }
   };
 
-  const canSubmit = displayName.trim().length > 0 && email.trim().length > 0 && password.length >= 8;
+  const canSubmit =
+    displayName.trim().length > 0 &&
+    email.trim().length > 0 &&
+    password.length >= 8 &&
+    (!inviteRequired || inviteToken.trim().length > 0);
 
   return (
     <Screen maxWidth={520}>
       <View style={styles.hero}>
         <View style={styles.heroRule} />
-        <Title>Create your account</Title>
+        <Title>{firstRun ? "Welcome — set up this cellar" : "Create your account"}</Title>
         <Muted>
-          The first account on a fresh server becomes the instance admin and gets a cellar of its
-          own. Everyone after needs an invite token.
+          {firstRun
+            ? "No accounts exist yet, so this one becomes the instance admin. You get a cellar of your own plus an empty storage layout to start filling."
+            : "Use the invite token from an admin or cellar owner to join their cellar."}
         </Muted>
       </View>
 
-      <Card title="Register">
+      <Card title={firstRun ? "Create the administrator account" : "Register"}>
         {error ? <Banner message={error} /> : null}
         {!error && bootstrapError ? <Banner message={bootstrapError} /> : null}
 
@@ -78,18 +88,24 @@ export default function RegisterScreen() {
           placeholder="At least 8 characters"
           hint={password.length > 0 && password.length < 8 ? "Use at least 8 characters." : undefined}
         />
-        <TextField
-          label="Invite token"
-          value={inviteToken}
-          onChangeText={setInviteToken}
-          autoCapitalize="none"
-          autoCorrect={false}
-          placeholder="Paste the token from your invite"
-          hint="Leave blank for the very first account on a new server."
-        />
+        {firstRun ? null : (
+          <TextField
+            label="Invite token"
+            value={inviteToken}
+            onChangeText={setInviteToken}
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="Paste the token from your invite"
+            hint={
+              inviteRequired
+                ? "Required on this server — ask an admin for an invite."
+                : "Optional while public sign-ups are enabled."
+            }
+          />
+        )}
 
         <Button
-          label="Create account"
+          label={firstRun ? "Create admin account" : "Create account"}
           onPress={() => void submit()}
           loading={busy}
           disabled={!canSubmit}

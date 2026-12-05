@@ -1,5 +1,5 @@
 import { Router, type Router as ExpressRouter } from "express";
-import { CreateStorageUnitSchema } from "@wine-stewart/shared";
+import { CreateStorageUnitSchema, UpdateStorageUnitSchema } from "@wine-stewart/shared";
 import { inventoryIdFromRequest } from "../middleware/inventory-role.js";
 import {
   INVENTORY_READ_ROLES,
@@ -8,7 +8,12 @@ import {
 } from "../middleware/inventory-role.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { bodyOf, validateBody } from "../http/validate.js";
-import { createStorageUnit, listStorageUnits } from "../services/storage.js";
+import { uuidParam } from "../http/params.js";
+import {
+  createStorageUnit,
+  listStorageUnits,
+  updateStorageUnit,
+} from "../services/storage.js";
 
 export const storageUnitsRouter: ExpressRouter = Router({ mergeParams: true });
 
@@ -31,5 +36,21 @@ storageUnitsRouter.post(
     const input = bodyOf(req, CreateStorageUnitSchema);
     const unit = await createStorageUnit(inventoryIdFromRequest(req), input);
     res.status(201).json(unit);
+  }
+);
+
+storageUnitsRouter.patch(
+  "/:unitId",
+  requireAuth,
+  requireInventoryRole(...INVENTORY_WRITE_ROLES),
+  validateBody(UpdateStorageUnitSchema),
+  async (req, res) => {
+    const input = bodyOf(req, UpdateStorageUnitSchema);
+    const result = await updateStorageUnit(
+      inventoryIdFromRequest(req),
+      uuidParam(req, "unitId"),
+      input
+    );
+    res.status(200).json(result);
   }
 );

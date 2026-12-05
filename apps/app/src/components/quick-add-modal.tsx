@@ -55,6 +55,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   const [location, setLocation] = useState("");
   const [status, setStatus] = useState<"in_stock" | "ordered">("in_stock");
   const [slots, setSlots] = useState<string[]>([]);
+  const [slotFilter, setSlotFilter] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     setLocation("");
     setStatus("in_stock");
     setSlots([]);
+    setSlotFilter("");
     setError(null);
     setSuccess(null);
   }, [visible]);
@@ -100,6 +102,12 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
       ),
     [unitsQuery.data]
   );
+
+  const filteredSlots = useMemo(() => {
+    const needle = slotFilter.trim().toLowerCase();
+    if (!needle) return openSlots;
+    return openSlots.filter((slot) => slot.displayCode.toLowerCase().includes(needle));
+  }, [openSlots, slotFilter]);
 
   const quantityNumber = Number.parseInt(quantity, 10);
   const priceNumber = Number.parseFloat(price);
@@ -381,8 +389,23 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                 {openSlots.length === 0 ? (
                   <Muted>No free capacity left. Create or widen a storage unit first.</Muted>
                 ) : (
-                  <Row gap={6}>
-                    {openSlots.map((slot) => {
+                  <>
+                    <TextField
+                      label="Filter slots"
+                      value={slotFilter}
+                      onChangeText={setSlotFilter}
+                      placeholder='Type "K" to see only K slots'
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      hint={`${filteredSlots.length} of ${openSlots.length} open slot${
+                        openSlots.length === 1 ? "" : "s"
+                      }`}
+                    />
+                    {filteredSlots.length === 0 ? (
+                      <Muted>No open slot matches “{slotFilter.trim()}”.</Muted>
+                    ) : null}
+                    <Row gap={6}>
+                    {filteredSlots.map((slot) => {
                       const used = selectedCounts.get(slot.displayCode) ?? 0;
                       const disabled = slots.length >= qty && used === 0;
                       return (
@@ -395,7 +418,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                         />
                       );
                     })}
-                  </Row>
+                    </Row>
+                  </>
                 )}
               </View>
             ) : null}

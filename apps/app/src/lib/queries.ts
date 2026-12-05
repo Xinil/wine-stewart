@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AddBottlesResponse,
   AddPurchaseAndBottlesInput,
+  BootstrapStatus,
   ConsumeBottleInput,
   ConsumeBottleResponse,
   CreateInviteInput,
@@ -12,6 +13,8 @@ import type {
   ReviewSummary,
   StorageUnitListResponse,
   StorageUnitSummary,
+  StorageUnitUpdateResponse,
+  UpdateStorageUnitInput,
   UpsertReviewInput,
   WineDetailResponse,
   WineListResponse,
@@ -174,6 +177,30 @@ export function useAddBottles() {
         body: input,
         token,
       }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useBootstrapStatus() {
+  const { apiBaseUrl } = useScope();
+  return useQuery({
+    queryKey: ["bootstrap", apiBaseUrl],
+    staleTime: 60_000,
+    queryFn: () => apiRequest<BootstrapStatus>(apiBaseUrl, "/auth/bootstrap"),
+  });
+}
+
+export function useUpdateStorageUnit(unitId: string | null) {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpdateStorageUnitInput) =>
+      apiRequest<StorageUnitUpdateResponse>(
+        apiBaseUrl,
+        `/inventories/${inventoryId}/storage-units/${unitId}`,
+        { method: "PATCH", body: input, token }
+      ),
     onSuccess: () => invalidateCellar(queryClient, inventoryId),
   });
 }

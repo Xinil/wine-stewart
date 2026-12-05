@@ -393,3 +393,17 @@ describe("POST /invites", () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe("GET /api/auth/bootstrap", () => {
+  it("reports a fresh install as needing the first user", async () => {
+    const response = await request(app).get("/api/auth/bootstrap");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ needsFirstUser: true, allowPublicSignup: false });
+  });
+
+  it("reports the instance as initialized after the first registration", async () => {
+    await bootstrapAdmin();
+    const response = await request(app).get("/api/auth/bootstrap");
+    expect(response.body.needsFirstUser).toBe(false);
+  });
+});

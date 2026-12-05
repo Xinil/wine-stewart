@@ -9,6 +9,7 @@ import {
   createUnit,
   listUnits,
   memberWithRole,
+  wineDetail,
   winePayload,
 } from "./helpers.js";
 
@@ -259,5 +260,161 @@ describe("API prefix", () => {
 
     const rootHealth = await request(app).get("/health");
     expect(rootHealth.status).toBe(404);
+  });
+});
+
+describe("PATCH /api/inventories/:inventoryId/storage-units/:unitId", () => {
+  async function cellarWithGrid(rows = 2) {
+    const admin = await bootstrapWithInventory();
+    const unit = await createUnit(admin.token, admin.inventoryId, {
+      name: "Wall",
+      unitType: "grid",
+      gridColumns: [{ columnLabel: "K", rowCount: rows }],
+    });
+    if (unit.status !== 201) throw new Error(`unit setup failed: ${JSON.stringify(unit.body)}`);
+    return { admin, unit: unit.body };
+  }
+
+  async function patchUnit(
+    token: string,
+    inventoryId: string,
+    unitId: string,
+    body: Record<string, unknown>
+  ) {
+    return request(app)
+      .patch(`/api/inventories/${inventoryId}/storage-units/${unitId}`)
+      .set(auth(token))
+      .send(body);
+  }
+
+  it("renames and re-prefixes without moving bottles", async () => {
+    const { admin, unit } = await cellarWithGrid();
+    const added = await addBottles(admin.token, admin.inventoryId, {
+      newWine: winePayload(),
+      pricePerBottle: 20,
+      quantityBought: 1,
+      slotDisplayCodes: ["K 1"],
+    });
+
+    const response = await patchUnit(admin.token, admin.inventoryId, unit.id, {
+      name: "Main Wall",
+      shortPrefix: "Main",
+      gridColumns: [{ columnLabel: "K", rowCount: 2 }],
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.unit.name).toBe("Main Wall");
+    expect(response.body.unit.slots.map((slot: { displayCode: string }) => slot.displayCode)).toEqual([
+      "Main K 1",
+      "Main K 2",
+    ]);
+    expect(response.body.changes).toMatchObject({ added: 0, removed: 0, updated: 2, unplacedBottles: 0 });
+
+    const detail = await wineDetail(admin.token, admin.inventoryId, added.body.wine.id);
+    expect(detail.body.bottles[0].slotDisplayCode).toBe("Main K 1");
+  });
+
+  it("refuses to remove an occupied slot unless the caller confirms", async () => {
+    const { admin, unit } = await cellarWithGrid(2);
+    const added = await addBottles(admin.token, admin.inventoryId, {
+      newWine: winePayload(),
+      pricePerBottle: 20,
+      quantityBought: 1,
+      slotDisplayCodes: ["K 2"],
+    });
+
+    const blocked = await patchUnit(admin.token, admin.inventoryId, unit.id, {
+      name: "Wall",
+      gridColumns: [{ columnLabel: "K", rowCount: 1 }],
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe("SLOT_REMOVAL_UNPLACES_BOTTLES");
+    expect(blocked.body.error.details).toMatchObject({ bottles: 1 });
+    expect(blocked.body.error.details.slots[0]).toMatchObject({ displayCode: "K 2", reason: "removed" });
+
+    const confirmed = await patchUnit(admin.token, admin.inventoryId, unit.id, {
+      name: "Wall",
+      gridColumns: [{ columnLabel: "K", rowCount: 1 }],
+      confirmDestructive: true,
+    });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.changes).toMatchObject({ removed: 1, unplacedBottles: 1 });
+
+    const detail = await wineDetail(admin.token, admin.inventoryId, added.body.wine.id);
+    expect(detail.body.bottles[0].slotDisplayCode).toBeNull();
+    expect(detail.body.wine.slotBadges).toEqual([]);
+  });
+
+  it("shrinks a bulk shelf and unplaces only the overflow", async () => {
+    const admin = await bootstrapWithInventory();
+    const unit = await createUnit(admin.token, admin.inventoryId, {
+      name: "Bin",
+      unitType: "unstructured",
+      shelves: [{ shelfLabel: "Bin A", bulkCapacity: 6 }],
+    });
+    await addBottles(admin.token, admin.inventoryId, {
+      newWine: winePayload(),
+      pricePerBottle: 15,
+      quantityBought: 2,
+      slotDisplayCodes: ["Bin A", "Bin A"],
+    });
+
+    const blocked = await patchUnit(admin.token, admin.inventoryId, unit.body.id, {
+      name: "Bin",
+      shelves: [{ shelfLabel: "Bin A", bulkCapacity: 1 }],
+    });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.details.slots[0]).toMatchObject({ displayCode: "Bin A", reason: "capacity", bottles: 1 });
+
+    const confirmed = await patchUnit(admin.token, admin.inventoryId, unit.body.id, {
+      name: "Bin",
+      shelves: [{ shelfLabel: "Bin A", bulkCapacity: 1 }],
+      confirmDestructive: true,
+    });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.changes.unplacedBottles).toBe(1);
+    expect(confirmed.body.unit.slots[0]).toMatchObject({ displayCode: "Bin A", capacity: 1, inStockCount: 1 });
+  });
+
+  it("rejects a rename that collides with another unit", async () => {
+    const { admin, unit } = await cellarWithGrid(1);
+    await createUnit(admin.token, admin.inventoryId, {
+      name: "Overflow",
+      unitType: "grid",
+      gridColumns: [{ columnLabel: "K", rowCount: 1 }],
+    });
+
+    const response = await patchUnit(admin.token, admin.inventoryId, unit.id, {
+      name: "Wall",
+      shortPrefix: "Overflow",
+      gridColumns: [{ columnLabel: "K", rowCount: 1 }],
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe("SLOT_CODE_CONFLICT");
+  });
+
+  it("lets editors rename but blocks viewers", async () => {
+    const { admin, unit } = await cellarWithGrid(1);
+    const editor = await memberWithRole(admin, admin.inventoryId, "editor-edit@example.com", "editor");
+    const viewer = await memberWithRole(admin, admin.inventoryId, "viewer-edit@example.com", "viewer");
+
+    const body = { name: "Renamed", gridColumns: [{ columnLabel: "K", rowCount: 1 }] };
+    const editorResponse = await patchUnit(editor.token, admin.inventoryId, unit.id, body);
+    expect(editorResponse.status).toBe(200);
+
+    const viewerResponse = await patchUnit(viewer.token, admin.inventoryId, unit.id, body);
+    expect(viewerResponse.status).toBe(403);
+  });
+
+  it("404s for a unit outside the inventory", async () => {
+    const { admin } = await cellarWithGrid(1);
+    const response = await patchUnit(
+      admin.token,
+      admin.inventoryId,
+      "00000000-0000-4000-8000-000000000000",
+      { name: "Nope", gridColumns: [{ columnLabel: "K", rowCount: 1 }] }
+    );
+    expect(response.status).toBe(404);
   });
 });

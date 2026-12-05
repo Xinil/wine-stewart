@@ -4,6 +4,7 @@ import { bodyOf, validateBody } from "../http/validate.js";
 import { currentUser, requireAuth } from "../middleware/require-auth.js";
 import {
   authenticateUser,
+  getBootstrapStatus,
   membershipsForUser,
   registerUser,
   toPublicUser,
@@ -28,4 +29,10 @@ authRouter.get("/me", requireAuth, async (req, res) => {
   const user = currentUser(req);
   const memberships = await membershipsForUser(user.id);
   res.status(200).json({ user: toPublicUser(user), memberships });
+});
+
+// Public: the app uses this to route a fresh install to the first-user screen.
+authRouter.get("/bootstrap", async (_req, res) => {
+  const status = await getBootstrapStatus();
+  res.status(200).json(status);
 });

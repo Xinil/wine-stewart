@@ -5,10 +5,12 @@ import { ServerUrlModal } from "../components/server-url-modal";
 import { Banner, Button, Card, Muted, Row, Screen, TextField, Title } from "../components/ui";
 import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
+import { useBootstrapStatus } from "../lib/queries";
 import { theme } from "../theme";
 
 export default function LoginScreen() {
   const { status, login, apiBaseUrl, bootstrapError } = useAuth();
+  const bootstrap = useBootstrapStatus();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,6 +18,9 @@ export default function LoginScreen() {
   const [serverOpen, setServerOpen] = useState(false);
 
   if (status === "authenticated") return <Redirect href="/home" />;
+  if (bootstrap.data?.needsFirstUser) return <Redirect href="/register?first=1" />;
+
+  const inviteOnly = bootstrap.data ? !bootstrap.data.allowPublicSignup : false;
 
   const submit = async () => {
     setBusy(true);
@@ -68,7 +73,7 @@ export default function LoginScreen() {
 
         <Row style={styles.footerRow}>
           <Link href="/register" style={styles.link}>
-            Create an account
+            {inviteOnly ? "Redeem an invite" : "Create an account"}
           </Link>
           <Pressable onPress={() => setServerOpen(true)} accessibilityRole="button">
             <Text style={styles.serverLink} numberOfLines={1}>
@@ -79,8 +84,9 @@ export default function LoginScreen() {
       </Card>
 
       <Muted style={styles.hint}>
-        The first account created on a new server becomes the instance admin. After that, sign-ups
-        need an invite token from an admin or cellar owner.
+        {inviteOnly
+          ? "This cellar is invite-only. You need a token from an admin or cellar owner to sign up."
+          : "The first account created on a new server becomes the instance admin and gets its own cellar."}
       </Muted>
 
       <ServerUrlModal visible={serverOpen} onClose={() => setServerOpen(false)} />

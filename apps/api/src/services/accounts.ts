@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type {
+  BootstrapStatus,
   CreateInviteResponse,
   InviteRole,
   MembershipSummary,
@@ -295,5 +296,14 @@ export async function createInviteOrAddMember(input: CreateInviteRequest): Promi
       inventoryId: inventoryId ?? null,
       role: targetRole,
     },
+  };
+}
+
+/** Public bootstrap probe: tells the app whether to show the first-user flow. */
+export async function getBootstrapStatus(): Promise<BootstrapStatus> {
+  const rows = await db.select({ total: sql<number>`count(*)::int` }).from(users);
+  return {
+    needsFirstUser: Number(rows[0]?.total ?? 0) === 0,
+    allowPublicSignup: publicSignupAllowed(),
   };
 }

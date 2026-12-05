@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { WineColor, WineListItem } from "@wine-stewart/shared";
+import { QuickAddModal } from "../../components/quick-add-modal";
+import { QuickConsumeModal } from "../../components/quick-consume-modal";
 import { WineDetailModal } from "../../components/wine-detail-modal";
 import {
   Badge,
@@ -52,6 +54,10 @@ export default function InventoryScreen() {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [selectedWineId, setSelectedWineId] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [consumeOpen, setConsumeOpen] = useState(false);
+
+  const canWrite = activeMembership ? activeMembership.role !== "viewer" : false;
 
   const currentYear = new Date().getFullYear();
   const wines = winesQuery.data ?? [];
@@ -148,6 +154,17 @@ export default function InventoryScreen() {
           {visible.length} of {wines.length} wine{wines.length === 1 ? "" : "s"}
           {status !== "all" ? ` · ${statusLabel}` : ""}
         </Muted>
+        {canWrite ? (
+          <View style={styles.actions}>
+            <Button label="+ Add Wine" style={styles.actionButton} onPress={() => setAddOpen(true)} />
+            <Button
+              label="Consume Bottle"
+              variant="secondary"
+              style={styles.actionButton}
+              onPress={() => setConsumeOpen(true)}
+            />
+          </View>
+        ) : null}
       </View>
 
       <TextField
@@ -306,6 +323,8 @@ export default function InventoryScreen() {
       />
 
       <WineDetailModal wineId={selectedWineId} onClose={() => setSelectedWineId(null)} />
+      <QuickAddModal visible={addOpen} onClose={() => setAddOpen(false)} />
+      <QuickConsumeModal visible={consumeOpen} onClose={() => setConsumeOpen(false)} />
     </Screen>
   );
 }
@@ -425,6 +444,8 @@ const styles = StyleSheet.create({
   header: { gap: theme.space.md },
   headerWrap: { marginBottom: theme.space.md },
   heading: { gap: theme.space.xs },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  actionButton: { flexGrow: 1, flexBasis: 0, minWidth: 140 },
   group: { gap: 6 },
   separator: { height: theme.space.sm },
 

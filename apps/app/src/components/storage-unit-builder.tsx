@@ -3,11 +3,13 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   planStorageSlots,
   type CreateStorageUnitInput,
+  type StorageUnitSummary,
   type StorageUnitType,
 } from "@wine-stewart/shared";
 import { errorMessage } from "../lib/api-client";
 import { useCreateStorageUnit, useStorageUnits } from "../lib/queries";
 import { theme } from "../theme";
+import { StorageUnitEditor } from "./storage-unit-editor";
 import { Badge, Banner, Button, Card, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
 
 interface ColumnDraft {
@@ -51,6 +53,7 @@ export function StorageUnitBuilder() {
   ]);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingUnit, setEditingUnit] = useState<StorageUnitSummary | null>(null);
 
   const existingCodes = useMemo(
     () => (units ?? []).flatMap((unit) => unit.slots.map((slot) => slot.displayCode)),
@@ -296,18 +299,44 @@ export function StorageUnitBuilder() {
 
       {units && units.length > 0 ? (
         <View style={styles.existing}>
-          <SectionTitle>Existing units</SectionTitle>
-          {units.map((unit) => (
-            <Row key={unit.id} gap={theme.space.sm} style={styles.existingRow}>
-              <Text style={styles.existingName}>{unit.name}</Text>
-              <Muted>
-                {unit.unitType.replace("_", " ")} · {unit.slots.length} slot
-                {unit.slots.length === 1 ? "" : "s"}
-                {unit.shortPrefix ? ` · prefix “${unit.shortPrefix}”` : ""}
-              </Muted>
-            </Row>
-          ))}
+          <SectionTitle>Existing Storage Units</SectionTitle>
+          {units.map((unit) => {
+            const filled = unit.slots.reduce((total, slot) => total + slot.inStockCount, 0);
+            const capacity = unit.slots.reduce((total, slot) => total + slot.capacity, 0);
+            return (
+              <View key={unit.id} style={styles.existingRow}>
+                <View style={styles.existingText}>
+                  <Text style={styles.existingName}>{unit.name}</Text>
+                  <Muted>
+                    {unit.unitType.replace("_", " ")} · {unit.slots.length} slot
+                    {unit.slots.length === 1 ? "" : "s"} · {filled}/{capacity} filled
+                    {unit.shortPrefix ? ` · prefix “${unit.shortPrefix}”` : ""}
+                  </Muted>
+                </View>
+                <Button label="Edit" variant="secondary" onPress={() => setEditingUnit(unit)} />
+              </View>
+            );
+          })}
+          <Muted>
+            Editing regenerates the unit’s codes. Removing locations is destructive — bottles in them
+            move to Unplaced, and the app asks you to confirm first.
+          </Muted>
         </View>
+      ) : null}
+
+      {editingUnit ? (
+        <StorageUnitEditor
+          unit={editingUnit}
+          otherCodes={(units ?? [])
+            .filter((unit) => unit.id !== editingUnit.id)
+            .flatMap((unit) => unit.slots.map((slot) => slot.displayCode))}
+          onClose={() => setEditingUnit(null)}
+          onSaved={(message) => {
+            setEditingUnit(null);
+            setError(null);
+            setSuccess(message);
+          }}
+        />
       ) : null}
     </Card>
   );
@@ -327,6 +356,13 @@ const styles = StyleSheet.create({
     gap: theme.space.sm,
   },
   existing: { gap: theme.space.xs },
-  existingRow: { justifyContent: "space-between", width: "100%" },
+  existingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.space.sm,
+    width: "100%",
+  },
+  existingText: { flexShrink: 1, gap: 2 },
   existingName: { color: theme.colors.text, fontSize: theme.font.sm, fontWeight: "600" },
 });

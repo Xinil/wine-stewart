@@ -58,12 +58,14 @@ export const GridColumnConfigSchema = z.object({
   columnLabel: z.string().min(1).max(20), // e.g., "A", "K"
   rowCount: z.number().int().min(1).max(200), // Supports ragged column lengths
 });
+export type GridColumnConfig = z.infer<typeof GridColumnConfigSchema>;
 
 export const ShelfConfigSchema = z.object({
   shelfLabel: z.string().min(1).max(30), // e.g., "S1" or "Top"
   positions: z.number().int().min(1).max(50).optional(), // e.g., 4 for front-to-back 1..4
   bulkCapacity: z.number().int().min(1).max(200).optional(), // For loose shelves
 });
+export type ShelfConfig = z.infer<typeof ShelfConfigSchema>;
 
 export const CreateStorageUnitSchema = z
   .object({
@@ -138,6 +140,17 @@ export const CreateStorageUnitSchema = z
     });
   });
 export type CreateStorageUnitInput = z.infer<typeof CreateStorageUnitSchema>;
+
+// Renaming or reshaping a unit keeps slots whose coordinates survive; anything removed or
+// shrunk past its occupancy unplaces bottles, which the caller must confirm explicitly.
+export const UpdateStorageUnitSchema = z.object({
+  name: z.string().min(1).max(100),
+  shortPrefix: z.string().max(20).default(""),
+  gridColumns: z.array(GridColumnConfigSchema).optional(),
+  shelves: z.array(ShelfConfigSchema).optional(),
+  confirmDestructive: z.boolean().default(false),
+});
+export type UpdateStorageUnitInput = z.infer<typeof UpdateStorageUnitSchema>;
 
 export const CreateWineSchema = z.object({
   producer: z.string().min(1).max(200),
@@ -347,7 +360,24 @@ export interface StorageUnitSummary {
   name: string;
   shortPrefix: string;
   unitType: StorageUnitType;
+  gridColumns: GridColumnConfig[];
+  shelves: ShelfConfig[];
   slots: StorageSlotSummary[];
+}
+
+export interface StorageUnitUpdateResponse {
+  unit: StorageUnitSummary;
+  changes: {
+    added: number;
+    removed: number;
+    updated: number;
+    unplacedBottles: number;
+  };
+}
+
+export interface BootstrapStatus {
+  needsFirstUser: boolean;
+  allowPublicSignup: boolean;
 }
 
 export type StorageUnitListResponse = StorageUnitSummary[];

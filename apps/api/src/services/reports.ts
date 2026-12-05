@@ -121,6 +121,7 @@ export async function getInventorySummary(
   let ordered = 0;
   let consumed = 0;
   const colorCounts = new Map<WineColor, number>();
+  // `unknown` is kept in the response for compatibility; untimed wines now count as ready.
   const drinkingWindow = { ready: 0, tooYoung: 0, pastPeak: 0, unknown: 0, currentYear };
 
   for (const wine of wineList) {
@@ -133,9 +134,8 @@ export async function getInventorySummary(
 
     colorCounts.set(wine.color, (colorCounts.get(wine.color) ?? 0) + wine.inStockCount);
 
-    if (wine.drinkFrom === null && wine.drinkBy === null) {
-      drinkingWindow.unknown += wine.inStockCount;
-    } else if (wine.drinkFrom !== null && wine.drinkFrom > currentYear) {
+    // No drinking window on record means nothing rules it out, so it counts as ready.
+    if (wine.drinkFrom !== null && wine.drinkFrom > currentYear) {
       drinkingWindow.tooYoung += wine.inStockCount;
     } else if (wine.drinkBy !== null && wine.drinkBy < currentYear) {
       drinkingWindow.pastPeak += wine.inStockCount;

@@ -270,6 +270,7 @@ describe("POST /api/inventories/:inventoryId/bottles/consume", () => {
     expect(response.body.bottle.consumedAt).not.toBeNull();
     expect(response.body.bottle.removalReason).toBe("drank");
     expect(response.body.bottle.occasionNote).toBe("Anniversary dinner");
+    expect(response.body.bottle.consumedByName).toBe("Cellar Admin");
     expect(response.body.review.rating).toBe(9);
 
     const detail = await wineDetail(admin.token, admin.inventoryId, wineId);
@@ -277,6 +278,9 @@ describe("POST /api/inventories/:inventoryId/bottles/consume", () => {
     expect(detail.body.wine.consumedCount).toBe(1);
     expect(detail.body.wine.myRating).toBe(9);
     expect(detail.body.reviews.mine).toHaveLength(1);
+    const consumedBottle = detail.body.bottles.find((bottle: { status: string }) => bottle.status === "consumed");
+    expect(consumedBottle.consumedByName).toBe("Cellar Admin");
+    expect(consumedBottle.consumedAt).not.toBeNull();
   });
 
   it("consumes a single bottle addressed by slot code", async () => {

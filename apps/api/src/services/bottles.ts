@@ -157,6 +157,13 @@ export async function consumeBottle(
     const consumed = rows[0];
     if (!consumed) throw new Error("Failed to consume bottle");
 
+    const consumerRows = await tx
+      .select({ displayName: users.displayName })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const consumedByName = consumerRows[0]?.displayName ?? null;
+
     let review: ReviewSummary | null = null;
 
     if (input.review) {
@@ -176,17 +183,11 @@ export async function consumeBottle(
       const inserted = reviewRows[0];
       if (!inserted) throw new Error("Failed to insert review");
 
-      const userRows = await tx
-        .select({ displayName: users.displayName })
-        .from(users)
-        .where(eq(users.id, userId))
-        .limit(1);
-
-      review = toReviewSummary({ ...inserted, displayName: userRows[0]?.displayName ?? "" });
+      review = toReviewSummary({ ...inserted, displayName: consumedByName ?? "" });
     }
 
     return {
-      bottle: toBottleSummary({ ...consumed, slotDisplayCode: null }),
+      bottle: toBottleSummary({ ...consumed, slotDisplayCode: null, consumedByName }),
       review,
     };
   });

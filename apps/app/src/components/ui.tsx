@@ -26,7 +26,11 @@ export function Screen({
   scroll?: boolean;
   maxWidth?: number;
 }) {
-  const inner = <View style={[styles.screenInner, { maxWidth }]}>{children}</View>;
+  const inner = (
+    <View style={[styles.screenInner, scroll ? null : styles.screenInnerFill, { maxWidth }]}>
+      {children}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
@@ -76,12 +80,36 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
 
-export function Body({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.body, style]}>{children}</Text>;
+export function Body({
+  children,
+  style,
+  numberOfLines,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text style={[styles.body, style]} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[styles.muted, style]}>{children}</Text>;
+export function Muted({
+  children,
+  style,
+  numberOfLines,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}) {
+  return (
+    <Text style={[styles.muted, style]} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 export function Row({
@@ -310,6 +338,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   scrollContent: { paddingBottom: 120 },
   screenInner: { width: "100%", alignSelf: "center", padding: theme.space.lg, gap: theme.space.lg },
+  screenInnerFill: { flex: 1 },
 
   card: {
     backgroundColor: theme.colors.surface,

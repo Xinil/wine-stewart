@@ -7,6 +7,7 @@ import type {
 } from "@wine-stewart/shared";
 import { db } from "../db/index.js";
 import { bottles, purchases, reviews, storageSlots, users, wines } from "../db/schema.js";
+import { alias } from "drizzle-orm/pg-core";
 import { ApiError } from "../http/errors.js";
 import { toBottleSummary, toPurchaseSummary, toReviewSummary, toWineListItem } from "./mappers.js";
 import { capacityError, countInStockInSlot } from "./slots.js";
@@ -14,6 +15,9 @@ import { capacityError, countInStockInSlot } from "./slots.js";
 // Correlated subqueries must qualify the outer column by hand: unqualified "id" is
 // ambiguous with the inner bottles/storage_slots tables (Postgres 42702).
 const wineIdColumn = sql.raw('"wines"."id"');
+
+/** Separate alias so the consumer join never collides with a reviewer join. */
+const consumers = alias(users, "consumers");
 
 const wineFields = {
   id: wines.id,
@@ -106,9 +110,11 @@ export async function getWineDetail(
       removalReason: bottles.removalReason,
       occasionNote: bottles.occasionNote,
       slotDisplayCode: storageSlots.displayCode,
+      consumedByName: consumers.displayName,
     })
     .from(bottles)
     .leftJoin(storageSlots, eq(storageSlots.id, bottles.slotId))
+    .leftJoin(consumers, eq(consumers.id, bottles.consumedByUserId))
     .where(and(eq(bottles.inventoryId, inventoryId), eq(bottles.wineId, wineId)))
     .orderBy(desc(bottles.addedAt));
 

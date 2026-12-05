@@ -85,6 +85,7 @@ export function toBottleSummary(row: {
   removalReason: RemovalReason | null;
   occasionNote: string | null;
   slotDisplayCode: string | null;
+  consumedByName?: string | null;
 }): BottleSummary {
   return {
     id: row.id,
@@ -94,6 +95,7 @@ export function toBottleSummary(row: {
     slotDisplayCode: row.slotDisplayCode,
     addedAt: row.addedAt.toISOString(),
     consumedAt: row.consumedAt ? row.consumedAt.toISOString() : null,
+    consumedByName: row.consumedByName ?? null,
     removalReason: row.removalReason,
     occasionNote: row.occasionNote,
   };

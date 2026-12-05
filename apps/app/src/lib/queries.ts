@@ -4,8 +4,12 @@ import type {
   CreateInviteResponse,
   CreateStorageUnitInput,
   InventorySummaryResponse,
+  MoveBottleResponse,
+  ReviewSummary,
   StorageUnitListResponse,
   StorageUnitSummary,
+  UpsertReviewInput,
+  WineDetailResponse,
   WineListResponse,
 } from "@wine-stewart/shared";
 import { apiRequest } from "./api-client";
@@ -86,5 +90,56 @@ export function useCreateInvite() {
       queryClient.invalidateQueries({ queryKey: ["summary", inventoryId] });
       await refreshSession();
     },
+  });
+}
+
+export function useWineDetail(wineId: string | null) {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  return useQuery({
+    queryKey: ["wine-detail", inventoryId, wineId],
+    enabled: Boolean(token && inventoryId && wineId),
+    queryFn: () =>
+      apiRequest<WineDetailResponse>(
+        apiBaseUrl,
+        `/inventories/${inventoryId}/wines/${wineId}`,
+        { token }
+      ),
+  });
+}
+
+function invalidateCellar(queryClient: ReturnType<typeof useQueryClient>, inventoryId: string | null) {
+  queryClient.invalidateQueries({ queryKey: ["wines", inventoryId] });
+  queryClient.invalidateQueries({ queryKey: ["summary", inventoryId] });
+  queryClient.invalidateQueries({ queryKey: ["storage-units", inventoryId] });
+  queryClient.invalidateQueries({ queryKey: ["wine-detail", inventoryId] });
+}
+
+export function useMoveBottle() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { bottleId: string; targetSlotDisplayCode: string }) =>
+      apiRequest<MoveBottleResponse>(
+        apiBaseUrl,
+        `/inventories/${inventoryId}/bottles/${input.bottleId}/move`,
+        { method: "PATCH", body: { targetSlotDisplayCode: input.targetSlotDisplayCode }, token }
+      ),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useSaveReview() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpsertReviewInput) =>
+      apiRequest<ReviewSummary>(apiBaseUrl, `/inventories/${inventoryId}/reviews`, {
+        method: "POST",
+        body: input,
+        token,
+      }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
   });
 }

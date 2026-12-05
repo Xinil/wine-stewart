@@ -161,11 +161,12 @@ describe("GET /api/inventories/:inventoryId/summary", () => {
       ])
     );
     expect(response.body.byUnit).toEqual([{ storageUnitId: expect.any(String), unitName: "Cellar", count: 3 }]);
+    // The white wine has no drinking window, so it counts as ready too.
     expect(response.body.drinkingWindow).toEqual({
-      ready: 2,
+      ready: 3,
       tooYoung: 0,
       pastPeak: 0,
-      unknown: 1,
+      unknown: 0,
       currentYear,
     });
     expect(response.body.recentActivity.length).toBeGreaterThanOrEqual(3);

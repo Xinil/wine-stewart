@@ -393,6 +393,7 @@ export interface BottleSummary {
   slotDisplayCode: string | null;
   addedAt: string;
   consumedAt: string | null;
+  consumedByName: string | null;
   removalReason: RemovalReason | null;
   occasionNote: string | null;
 }

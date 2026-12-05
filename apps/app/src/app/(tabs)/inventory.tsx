@@ -22,7 +22,7 @@ import {
 } from "../../components/ui";
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
-import { formatMoney, formatRating } from "../../lib/format";
+import { formatMoney, formatRating, wineLabel } from "../../lib/format";
 import { useStorageUnits, useWines } from "../../lib/queries";
 import { useIsDesktop } from "../../lib/use-responsive";
 import {
@@ -371,7 +371,7 @@ function DesktopRow({
     >
       <View style={styles.nameCell}>
         <Text style={styles.wineName} numberOfLines={1}>
-          {wine.producer} · {wine.name}
+          {wineLabel(wine.producer, wine.name)}
         </Text>
         <Muted numberOfLines={1}>
           {[wine.varietal, wine.region, wine.country].filter(Boolean).join(" · ")}
@@ -415,7 +415,7 @@ function MobileCard({
       <View style={styles.rowBetween}>
         <View style={styles.mobileTitle}>
           <Body style={styles.wineName}>
-            {wine.producer} · {wine.name}
+            {wineLabel(wine.producer, wine.name)}
           </Body>
           <Muted>{[wine.vintage, wine.varietal, wine.region].filter(Boolean).join(" · ")}</Muted>
         </View>

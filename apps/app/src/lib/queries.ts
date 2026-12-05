@@ -3,6 +3,8 @@ import type {
   AddBottlesResponse,
   AddPurchaseAndBottlesInput,
   BootstrapStatus,
+  ImportWinesInput,
+  ImportWinesResponse,
   ConsumeBottleInput,
   ConsumeBottleResponse,
   CreateInviteInput,
@@ -202,5 +204,22 @@ export function useUpdateStorageUnit(unitId: string | null) {
         { method: "PATCH", body: input, token }
       ),
     onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useImportWines() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ImportWinesInput) =>
+      apiRequest<ImportWinesResponse>(apiBaseUrl, `/inventories/${inventoryId}/import`, {
+        method: "POST",
+        body: input,
+        token,
+      }),
+    onSuccess: (result) => {
+      if (!result.dryRun) invalidateCellar(queryClient, inventoryId);
+    },
   });
 }

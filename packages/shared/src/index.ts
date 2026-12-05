@@ -165,6 +165,21 @@ export const CreateWineSchema = z.object({
   drinkBy: z.number().int().min(1900).max(2200).nullable().optional(),
 });
 
+// Used by the add-bottles flow when a purchase is drunk immediately rather than stored.
+export const ConsumeNowSchema = z.object({
+  removalReason: RemovalReasonEnum.default("drank"),
+  occasionNote: z.string().max(500).optional(),
+  consumedAt: z.string().datetime().optional(),
+  review: z
+    .object({
+      rating: z.number().int().min(1).max(10),
+      description: z.string().max(2000).default(""),
+      reviewDate: z.string().date().optional(),
+    })
+    .optional(),
+});
+export type ConsumeNowInput = z.infer<typeof ConsumeNowSchema>;
+
 export const AddPurchaseAndBottlesSchema = z.object({
   wineId: z.string().uuid().optional(),
   newWine: CreateWineSchema.optional(),
@@ -175,9 +190,20 @@ export const AddPurchaseAndBottlesSchema = z.object({
   sizeMl: z.number().int().positive().default(750),
   status: z.enum(["ordered", "in_stock"]).default("in_stock"),
   slotDisplayCodes: z.array(z.string().min(1)).default([]),
-}).refine((d) => Boolean(d.wineId || d.newWine), {
-  message: "Provide either an existing wineId or newWine payload",
-});
+  // "Bought it, drinking it now": the bottles are created already consumed, with no slot.
+  consumeNow: ConsumeNowSchema.optional(),
+})
+  .refine((d) => Boolean(d.wineId || d.newWine), {
+    message: "Provide either an existing wineId or newWine payload",
+  })
+  .refine((d) => !d.consumeNow || d.slotDisplayCodes.length === 0, {
+    message: "Bottles consumed straight away cannot be assigned a slot",
+    path: ["slotDisplayCodes"],
+  })
+  .refine((d) => !d.consumeNow || d.status === "in_stock", {
+    message: "Ordered bottles cannot be consumed on arrival",
+    path: ["status"],
+  });
 
 export const MoveBottleSchema = z.object({
   targetSlotDisplayCode: z.string().min(1),
@@ -452,6 +478,8 @@ export interface AddBottlesResponse {
   purchase: PurchaseSummary;
   bottles: BottleSummary[];
   unplacedCount: number;
+  /** Present when the purchase was logged as drunk straight away. */
+  review?: ReviewSummary | null;
 }
 
 export interface MoveBottleResponse {
@@ -491,4 +519,57 @@ export interface InventorySummaryResponse {
   byUnit: { storageUnitId: string | null; unitName: string; count: number }[];
   drinkingWindow: { ready: number; tooYoung: number; pastPeak: number; unknown: number; currentYear: number };
   recentActivity: ActivityItem[];
+}
+
+// ---- Spreadsheet import ----
+// The client parses CSV/TSV into raw cells; the API maps headers, validates each row and reports
+// per-row problems so a whole export can land in one pass.
+export const ImportCellSchema = z.union([z.string(), z.null()]);
+export const ImportRowSchema = z.record(z.string(), ImportCellSchema);
+export type ImportRow = z.infer<typeof ImportRowSchema>;
+
+export const ProducerSplitEnum = z.enum(["whole", "firstWord"]);
+export type ProducerSplit = z.infer<typeof ProducerSplitEnum>;
+
+export const ImportWinesSchema = z.object({
+  rows: z.array(ImportRowSchema).min(1).max(5000),
+  dryRun: z.boolean().default(false),
+  // "whole" keeps the wine cell intact (producer left blank); "firstWord" pulls the first word out.
+  producerSplit: ProducerSplitEnum.default("whole"),
+});
+export type ImportWinesInput = z.infer<typeof ImportWinesSchema>;
+
+export interface ImportPreviewRow {
+  row: number;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  color: WineColor;
+  varietal: string;
+  quantity: number;
+  locations: string[];
+  slotCodes: string[];
+  unplaced: number;
+  matchedWine: boolean;
+  warnings: string[];
+}
+
+export interface ImportIssue {
+  row: number;
+  level: "warning" | "error";
+  message: string;
+}
+
+export interface ImportWinesResponse {
+  dryRun: boolean;
+  totalRows: number;
+  skippedRows: number;
+  importedWines: number;
+  matchedWines: number;
+  purchasesCreated: number;
+  bottlesCreated: number;
+  unplacedBottles: number;
+  unknownLocations: { location: string; count: number }[];
+  preview: ImportPreviewRow[];
+  issues: ImportIssue[];
 }

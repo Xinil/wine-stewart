@@ -1,3 +1,8 @@
+export function wineLabel(producer: string | null | undefined, name: string): string {
+  const trimmed = (producer ?? "").trim();
+  return trimmed ? `${trimmed} · ${name}` : name;
+}
+
 export function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   return `$${value.toFixed(2)}`;

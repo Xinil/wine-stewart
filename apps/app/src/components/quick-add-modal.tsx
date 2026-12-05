@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import type {
   AddPurchaseAndBottlesInput,
+  RemovalReason,
   WineColor,
   WineListItem,
 } from "@wine-stewart/shared";
 import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
-import { formatMoney, formatRating } from "../lib/format";
+import { formatMoney, formatRating, wineLabel } from "../lib/format";
 import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
 import { COLOR_OPTIONS, searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
@@ -30,6 +32,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const isDesktop = useIsDesktop();
+  const router = useRouter();
   const { activeMembership } = useAuth();
   const winesQuery = useWines();
   const unitsQuery = useStorageUnits();
@@ -56,6 +59,10 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   const [status, setStatus] = useState<"in_stock" | "ordered">("in_stock");
   const [slots, setSlots] = useState<string[]>([]);
   const [slotFilter, setSlotFilter] = useState("");
+  const [drankNow, setDrankNow] = useState(false);
+  const [removalReason, setRemovalReason] = useState<RemovalReason>("drank");
+  const [rating, setRating] = useState<number | null>(null);
+  const [tastingNotes, setTastingNotes] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -81,6 +88,10 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     setStatus("in_stock");
     setSlots([]);
     setSlotFilter("");
+    setDrankNow(false);
+    setRemovalReason("drank");
+    setRating(null);
+    setTastingNotes("");
     setError(null);
     setSuccess(null);
   }, [visible]);
@@ -110,7 +121,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   }, [openSlots, slotFilter]);
 
   const quantityNumber = Number.parseInt(quantity, 10);
-  const priceNumber = Number.parseFloat(price);
+  const priceNumber = price.trim() ? Number.parseFloat(price) : 0;
   const qty = Number.isFinite(quantityNumber) ? Math.max(0, quantityNumber) : 0;
 
   const selectedCounts = useMemo(() => {
@@ -140,7 +151,6 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   const newWineValid =
     producer.trim().length > 0 && name.trim().length > 0 && varietal.trim().length > 0;
   const canSubmit =
-    price.length > 0 &&
     Number.isFinite(priceNumber) &&
     priceNumber >= 0 &&
     qty >= 1 &&
@@ -157,7 +167,16 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
       purchaseLocation: location.trim() || undefined,
       status,
       sizeMl: 750,
-      slotDisplayCodes: status === "in_stock" ? slots : [],
+      slotDisplayCodes: status === "in_stock" && !drankNow ? slots : [],
+      ...(drankNow
+        ? {
+            consumeNow: {
+              removalReason,
+              ...(tastingNotes.trim() ? { occasionNote: tastingNotes.trim() } : {}),
+              ...(rating ? { review: { rating, description: tastingNotes.trim() } } : {}),
+            },
+          }
+        : {}),
     };
 
     const payload: AddPurchaseAndBottlesInput =
@@ -182,13 +201,20 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     addBottles.mutate(payload, {
       onSuccess: (data) => {
         const unplaced = data.unplacedCount;
+        const label = wineLabel(data.wine.producer, data.wine.name);
         setSuccess(
-          `Added ${data.bottles.length} bottle${data.bottles.length === 1 ? "" : "s"} of ${data.wine.producer} · ${data.wine.name}` +
-            (unplaced > 0 ? ` — ${unplaced} left unplaced.` : ".")
+          drankNow
+            ? `Logged ${data.bottles.length} bottle${data.bottles.length === 1 ? "" : "s"} of ${label} as ${removalReason}.`
+            : `Added ${data.bottles.length} bottle${data.bottles.length === 1 ? "" : "s"} of ${label}` +
+                (unplaced > 0 ? ` — ${unplaced} left unplaced.` : ".")
         );
         setPrice("");
         setQuantity("1");
         setSlots([]);
+        setRating(null);
+        setTastingNotes("");
+        setDrankNow(false);
+        setRemovalReason("drank");
         setSelectedWineId(null);
         setProducer("");
         setName("");
@@ -236,7 +262,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                   <View style={styles.selected}>
                     <View style={styles.selectedText}>
                       <Body style={styles.selectedName}>
-                        {selectedWine.producer} · {selectedWine.name}
+                        {wineLabel(selectedWine.producer, selectedWine.name)}
                       </Body>
                       <Muted>
                         {[selectedWine.vintage, selectedWine.varietal].filter(Boolean).join(" · ")} ·{" "}
@@ -366,19 +392,76 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
             <View style={styles.group}>
               <SectionTitle>Status</SectionTitle>
               <Row gap={6}>
-                <Chip label="In stock" selected={status === "in_stock"} onPress={() => setStatus("in_stock")} />
+                <Chip
+                  label="In stock"
+                  selected={status === "in_stock" && !drankNow}
+                  onPress={() => {
+                    setStatus("in_stock");
+                    setDrankNow(false);
+                  }}
+                />
                 <Chip
                   label="Ordered"
                   selected={status === "ordered"}
                   onPress={() => {
                     setStatus("ordered");
+                    setDrankNow(false);
+                    setSlots([]);
+                  }}
+                />
+                <Chip
+                  label="Drank it"
+                  selected={drankNow}
+                  onPress={() => {
+                    setStatus("in_stock");
+                    setDrankNow(true);
                     setSlots([]);
                   }}
                 />
               </Row>
+              {drankNow ? (
+                <Muted>
+                  Straight from the shop to the glass — recorded as a consumed bottle, no slot needed.
+                </Muted>
+              ) : null}
             </View>
 
-            {status === "in_stock" ? (
+            {drankNow ? (
+              <View style={styles.group}>
+                <SectionTitle>How was it?</SectionTitle>
+                <Row gap={6}>
+                  {(["drank", "gifted", "flawed", "other"] as RemovalReason[]).map((reason) => (
+                    <Chip
+                      key={reason}
+                      label={reason.charAt(0).toUpperCase() + reason.slice(1)}
+                      selected={removalReason === reason}
+                      onPress={() => setRemovalReason(reason)}
+                    />
+                  ))}
+                </Row>
+                <SectionTitle>Rating (optional)</SectionTitle>
+                <Row gap={4}>
+                  {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
+                    <Chip
+                      key={value}
+                      label={String(value)}
+                      selected={rating === value}
+                      onPress={() => setRating(rating === value ? null : value)}
+                    />
+                  ))}
+                </Row>
+                <TextField
+                  label="Tasting notes"
+                  value={tastingNotes}
+                  onChangeText={setTastingNotes}
+                  placeholder="What stood out?"
+                  multiline
+                  style={styles.notes}
+                />
+              </View>
+            ) : null}
+
+            {status === "in_stock" && !drankNow ? (
               <View style={styles.group}>
                 <SectionTitle>Assign slots ({slots.length}/{qty})</SectionTitle>
                 <Muted>
@@ -428,12 +511,29 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
             {success ? <Banner message={success} tone="info" /> : null}
 
             <Button
-              label={addBottles.isPending ? "Adding…" : "Add to cellar"}
+              label={
+                addBottles.isPending
+                  ? "Saving…"
+                  : drankNow
+                    ? "Log it as drunk"
+                    : "Add to cellar"
+              }
               onPress={submit}
               loading={addBottles.isPending}
               disabled={!canSubmit}
             />
             <Button label="Done" variant="ghost" onPress={onClose} />
+
+            <SectionTitle>Bulk intake</SectionTitle>
+            <Button
+              label="Import a spreadsheet"
+              variant="ghost"
+              onPress={() => {
+                onClose();
+                router.push("/import");
+              }}
+            />
+            <Muted>CSV or TSV exports from Excel, Numbers or Google Sheets.</Muted>
           </ScrollView>
         </View>
       </View>
@@ -450,7 +550,7 @@ function WineResult({ wine, onPress }: { wine: WineListItem; onPress: () => void
     >
       <View style={styles.resultText}>
         <Body style={styles.resultName}>
-          {wine.producer} · {wine.name}
+          {wineLabel(wine.producer, wine.name)}
           {wine.vintage ? ` ${wine.vintage}` : ""}
         </Body>
         <Muted>
@@ -498,6 +598,7 @@ const styles = StyleSheet.create({
   group: { gap: theme.space.sm },
   flex: { flexGrow: 1, flexBasis: 160 },
   narrow: { width: 120 },
+  notes: { minHeight: 72 },
   selected: {
     flexDirection: "row",
     alignItems: "center",

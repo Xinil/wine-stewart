@@ -6,6 +6,7 @@ import { winesRouter } from "./wines.js";
 import { bottlesRouter } from "./bottles.js";
 import { reviewsRouter } from "./reviews.js";
 import { reportsRouter } from "./reports.js";
+import { importRouter } from "./import.js";
 
 export const inventoriesRouter: ExpressRouter = Router();
 
@@ -21,4 +22,5 @@ inventoriesRouter.use("/:inventoryId/storage-units", storageUnitsRouter);
 inventoriesRouter.use("/:inventoryId/wines", winesRouter);
 inventoriesRouter.use("/:inventoryId/bottles", bottlesRouter);
 inventoriesRouter.use("/:inventoryId/reviews", reviewsRouter);
+inventoriesRouter.use("/:inventoryId/import", importRouter);
 inventoriesRouter.use("/:inventoryId", reportsRouter);

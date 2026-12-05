@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type {
   AddBottlesResponse,
   AddPurchaseAndBottlesInput,
+  ReviewSummary,
   WineDetailResponse,
   WineListItem,
 } from "@wine-stewart/shared";
@@ -270,20 +271,62 @@ export async function addBottles(
       slotRows.map((row) => [row.displayCode.trim().toLowerCase(), row.id])
     );
 
+    const consumedAt = input.consumeNow
+      ? input.consumeNow.consumedAt
+        ? new Date(input.consumeNow.consumedAt)
+        : new Date()
+      : null;
+
     const bottleValues = Array.from({ length: input.quantityBought }, (_, index) => {
       const code = codes[index];
       return {
         inventoryId,
         wineId: wineRow.id,
         purchaseId: purchase.id,
-        slotId: code ? slotIdByCode.get(code.toLowerCase()) ?? null : null,
+        slotId: input.consumeNow ? null : code ? slotIdByCode.get(code.toLowerCase()) ?? null : null,
         sizeMl: input.sizeMl,
-        status: input.status,
+        status: input.consumeNow ? ("consumed" as const) : input.status,
+        ...(input.consumeNow
+          ? {
+              consumedAt,
+              consumedByUserId: userId,
+              removalReason: input.consumeNow.removalReason,
+              occasionNote: input.consumeNow.occasionNote ?? null,
+            }
+          : {}),
       };
     });
 
     const insertedBottles = await tx.insert(bottles).values(bottleValues).returning();
     const slotCodeById = new Map(slotRows.map((row) => [row.id, row.displayCode]));
+
+    let review: ReviewSummary | null = null;
+    if (input.consumeNow?.review) {
+      const reviewRows = await tx
+        .insert(reviews)
+        .values({
+          inventoryId,
+          wineId: wineRow.id,
+          bottleId: insertedBottles[0]?.id ?? null,
+          userId,
+          reviewDate:
+            input.consumeNow.review.reviewDate ?? new Date().toISOString().slice(0, 10),
+          rating: input.consumeNow.review.rating,
+          description: input.consumeNow.review.description,
+        })
+        .returning();
+      const insertedReview = reviewRows[0];
+      if (!insertedReview) throw new Error("Failed to insert review");
+      const userRows = await tx
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      review = toReviewSummary({
+        ...insertedReview,
+        displayName: userRows[0]?.displayName ?? "",
+      });
+    }
 
     const bottleSummaries = insertedBottles.map((row) =>
       toBottleSummary({
@@ -305,6 +348,7 @@ export async function addBottles(
       wine: toWineListItem(refreshed),
       purchase: toPurchaseSummary(purchase),
       bottles: bottleSummaries,
+      review,
       unplacedCount: bottleSummaries.filter(
         (bottle) => bottle.status === "in_stock" && !bottle.slotDisplayCode
       ).length,

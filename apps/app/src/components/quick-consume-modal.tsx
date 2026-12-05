@@ -6,7 +6,7 @@ import type {
 } from "@wine-stewart/shared";
 import { ApiClientError, errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
-import { formatDate } from "../lib/format";
+import { formatDate, wineLabel } from "../lib/format";
 import { useConsumeBottle, useStorageUnits, useWines } from "../lib/queries";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
@@ -104,7 +104,7 @@ export function QuickConsumeModal({
       },
       {
         onSuccess: () => {
-          const label = wine ? `${wine.producer} · ${wine.name}` : `the bottle in ${slot?.displayCode ?? "that slot"}`;
+          const label = wine ? wineLabel(wine.producer, wine.name) : `the bottle in ${slot?.displayCode ?? "that slot"}`;
           setSuccess(`Consumed ${label}.`);
           setCode("");
           setBottleId(null);
@@ -187,7 +187,7 @@ export function QuickConsumeModal({
                 ) : wine ? (
                   <>
                     <Body style={styles.previewWine}>
-                      {wine.producer} · {wine.name}
+                      {wineLabel(wine.producer, wine.name)}
                       {wine.vintage ? ` ${wine.vintage}` : ""}
                     </Body>
                     <Muted>
@@ -224,7 +224,7 @@ export function QuickConsumeModal({
                   >
                     <View style={styles.candidateText}>
                       <Body style={styles.candidateName}>
-                        {candidate.producer} · {candidate.name}
+                        {wineLabel(candidate.producer, candidate.name)}
                         {candidate.vintage ? ` ${candidate.vintage}` : ""}
                       </Body>
                       <Muted>added {formatDate(candidate.addedAt)}</Muted>

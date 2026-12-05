@@ -21,7 +21,7 @@ import {
 } from "../../components/ui";
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
-import { formatDate, formatMoney, pluralize } from "../../lib/format";
+import { formatDate, formatMoney, pluralize, wineLabel } from "../../lib/format";
 import { useSummary } from "../../lib/queries";
 import { theme } from "../../theme";
 
@@ -203,7 +203,7 @@ export default function HomeScreen() {
             <View key={`${item.type}-${item.wineId}-${index}`} style={styles.activityRow}>
               <View style={styles.activityText}>
                 <Body style={styles.activityWine}>
-                  {item.producer} · {item.name}
+                  {wineLabel(item.producer, item.name)}
                   {item.vintage ? ` ${item.vintage}` : ""}
                 </Body>
                 <Muted>

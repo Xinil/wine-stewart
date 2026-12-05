@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import type { BottleSummary, ReviewSummary } from "@wine-stewart/shared";
 import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
-import { formatDate, formatDateTime, formatMoney, formatRating } from "../lib/format";
+import { formatDate, formatDateTime, formatMoney, formatRating, wineLabel } from "../lib/format";
 import { useMoveBottle, useSaveReview, useStorageUnits, useWineDetail } from "../lib/queries";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
@@ -58,7 +58,7 @@ export function WineDetailModal({
                   ? `${wine.color.replace("_", " ")}${wine.vintage ? ` · ${wine.vintage}` : ""}`
                   : "Wine"}
               </SectionTitle>
-              <Text style={styles.title}>{wine ? `${wine.producer} · ${wine.name}` : "Loading…"}</Text>
+              <Text style={styles.title}>{wine ? wineLabel(wine.producer, wine.name) : "Loading…"}</Text>
               {wine ? (
                 <Muted>
                   {[wine.varietal, wine.region, wine.country].filter(Boolean).join(" · ")}

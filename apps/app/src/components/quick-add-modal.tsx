@@ -1,0 +1,504 @@
+import { useEffect, useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type {
+  AddPurchaseAndBottlesInput,
+  WineColor,
+  WineListItem,
+} from "@wine-stewart/shared";
+import { errorMessage } from "../lib/api-client";
+import { useAuth } from "../lib/auth-context";
+import { formatMoney, formatRating } from "../lib/format";
+import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
+import { COLOR_OPTIONS, searchWines } from "../lib/wine-filters";
+import { useIsDesktop } from "../lib/use-responsive";
+import { theme } from "../theme";
+import {
+  Badge,
+  Banner,
+  Body,
+  Button,
+  Chip,
+  Muted,
+  Row,
+  SectionTitle,
+  TextField,
+} from "./ui";
+
+type Mode = "existing" | "new";
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const isDesktop = useIsDesktop();
+  const { activeMembership } = useAuth();
+  const winesQuery = useWines();
+  const unitsQuery = useStorageUnits();
+  const addBottles = useAddBottles();
+
+  const [mode, setMode] = useState<Mode>("existing");
+  const [search, setSearch] = useState("");
+  const [selectedWineId, setSelectedWineId] = useState<string | null>(null);
+
+  const [producer, setProducer] = useState("");
+  const [name, setName] = useState("");
+  const [vintage, setVintage] = useState("");
+  const [color, setColor] = useState<WineColor>("red");
+  const [varietal, setVarietal] = useState("");
+  const [region, setRegion] = useState("");
+  const [country, setCountry] = useState("");
+  const [drinkFrom, setDrinkFrom] = useState("");
+  const [drinkBy, setDrinkBy] = useState("");
+
+  const [price, setPrice] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [purchaseDate, setPurchaseDate] = useState(today());
+  const [location, setLocation] = useState("");
+  const [status, setStatus] = useState<"in_stock" | "ordered">("in_stock");
+  const [slots, setSlots] = useState<string[]>([]);
+
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setMode("existing");
+    setSearch("");
+    setSelectedWineId(null);
+    setProducer("");
+    setName("");
+    setVintage("");
+    setColor("red");
+    setVarietal("");
+    setRegion("");
+    setCountry("");
+    setDrinkFrom("");
+    setDrinkBy("");
+    setPrice("");
+    setQuantity("1");
+    setPurchaseDate(today());
+    setLocation("");
+    setStatus("in_stock");
+    setSlots([]);
+    setError(null);
+    setSuccess(null);
+  }, [visible]);
+
+  const wines = winesQuery.data ?? [];
+  const selectedWine = wines.find((wine) => wine.id === selectedWineId) ?? null;
+  const results = useMemo(() => searchWines(wines, search, 6), [wines, search]);
+
+  const openSlots = useMemo(
+    () =>
+      (unitsQuery.data ?? []).flatMap((unit) =>
+        unit.slots
+          .filter((slot) => slot.inStockCount < slot.capacity)
+          .map((slot) => ({
+            ...slot,
+            unitName: unit.name,
+            remaining: slot.capacity - slot.inStockCount,
+          }))
+      ),
+    [unitsQuery.data]
+  );
+
+  const quantityNumber = Number.parseInt(quantity, 10);
+  const priceNumber = Number.parseFloat(price);
+  const qty = Number.isFinite(quantityNumber) ? Math.max(0, quantityNumber) : 0;
+
+  const selectedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    slots.forEach((code) => counts.set(code, (counts.get(code) ?? 0) + 1));
+    return counts;
+  }, [slots]);
+
+  const toggleSlot = (code: string, remaining: number) => {
+    setSuccess(null);
+    const used = selectedCounts.get(code) ?? 0;
+    if (used > 0) {
+      setSlots((current) => {
+        const index = current.lastIndexOf(code);
+        return index === -1 ? current : [...current.slice(0, index), ...current.slice(index + 1)];
+      });
+      return;
+    }
+    if (slots.length >= qty || used >= remaining) return;
+    setSlots((current) => [...current, code]);
+  };
+
+  useEffect(() => {
+    setSlots((current) => (current.length > qty ? current.slice(0, qty) : current));
+  }, [qty]);
+
+  const newWineValid =
+    producer.trim().length > 0 && name.trim().length > 0 && varietal.trim().length > 0;
+  const canSubmit =
+    price.length > 0 &&
+    Number.isFinite(priceNumber) &&
+    priceNumber >= 0 &&
+    qty >= 1 &&
+    (mode === "existing" ? Boolean(selectedWineId) : newWineValid);
+
+  const submit = () => {
+    setError(null);
+    setSuccess(null);
+
+    const base = {
+      pricePerBottle: priceNumber,
+      quantityBought: qty,
+      purchaseDate: purchaseDate || undefined,
+      purchaseLocation: location.trim() || undefined,
+      status,
+      sizeMl: 750,
+      slotDisplayCodes: status === "in_stock" ? slots : [],
+    };
+
+    const payload: AddPurchaseAndBottlesInput =
+      mode === "existing"
+        ? { ...base, wineId: selectedWineId ?? undefined }
+        : {
+            ...base,
+            newWine: {
+              producer: producer.trim(),
+              name: name.trim(),
+              vintage: vintage.trim() ? Number.parseInt(vintage, 10) : null,
+              color,
+              varietal: varietal.trim(),
+              country: country.trim() || null,
+              region: region.trim() || null,
+              appellation: null,
+              drinkFrom: drinkFrom.trim() ? Number.parseInt(drinkFrom, 10) : null,
+              drinkBy: drinkBy.trim() ? Number.parseInt(drinkBy, 10) : null,
+            },
+          };
+
+    addBottles.mutate(payload, {
+      onSuccess: (data) => {
+        const unplaced = data.unplacedCount;
+        setSuccess(
+          `Added ${data.bottles.length} bottle${data.bottles.length === 1 ? "" : "s"} of ${data.wine.producer} · ${data.wine.name}` +
+            (unplaced > 0 ? ` — ${unplaced} left unplaced.` : ".")
+        );
+        setPrice("");
+        setQuantity("1");
+        setSlots([]);
+        setSelectedWineId(null);
+        setProducer("");
+        setName("");
+        setVarietal("");
+      },
+      onError: (err) => setError(errorMessage(err)),
+    });
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
+          <View style={styles.header}>
+            <View style={styles.headerText}>
+              <SectionTitle>{activeMembership?.inventoryName ?? "Cellar"}</SectionTitle>
+              <Text style={styles.title}>Add wine</Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
+              <Text style={styles.close}>Close</Text>
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <Row gap={6}>
+              <Chip
+                label="Existing wine"
+                selected={mode === "existing"}
+                onPress={() => setMode("existing")}
+              />
+              <Chip label="New wine" selected={mode === "new"} onPress={() => setMode("new")} />
+            </Row>
+
+            {mode === "existing" ? (
+              <View style={styles.group}>
+                <TextField
+                  label="Find a wine"
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Producer, wine or varietal"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                {selectedWine ? (
+                  <View style={styles.selected}>
+                    <View style={styles.selectedText}>
+                      <Body style={styles.selectedName}>
+                        {selectedWine.producer} · {selectedWine.name}
+                      </Body>
+                      <Muted>
+                        {[selectedWine.vintage, selectedWine.varietal].filter(Boolean).join(" · ")} ·{" "}
+                        {selectedWine.inStockCount} in stock
+                      </Muted>
+                    </View>
+                    <Button
+                      label="Change"
+                      variant="ghost"
+                      onPress={() => {
+                        setSelectedWineId(null);
+                        setSearch("");
+                      }}
+                    />
+                  </View>
+                ) : wines.length === 0 ? (
+                  <Muted>No wines yet — switch to “New wine” to add the first one.</Muted>
+                ) : results.length === 0 ? (
+                  <Muted>No wine matches “{search}”. Switch to “New wine” to create it.</Muted>
+                ) : (
+                  results.map((wine) => (
+                    <WineResult
+                      key={wine.id}
+                      wine={wine}
+                      onPress={() => {
+                        setSelectedWineId(wine.id);
+                        setSuccess(null);
+                      }}
+                    />
+                  ))
+                )}
+              </View>
+            ) : (
+              <View style={styles.group}>
+                <TextField label="Producer" value={producer} onChangeText={setProducer} placeholder="Chateau Test" />
+                <TextField label="Wine name" value={name} onChangeText={setName} placeholder="Reserve Rouge" />
+                <Row gap={theme.space.sm}>
+                  <TextField
+                    label="Vintage"
+                    value={vintage}
+                    onChangeText={setVintage}
+                    placeholder="2019"
+                    keyboardType="number-pad"
+                    style={styles.narrow}
+                  />
+                  <TextField
+                    label="Varietal"
+                    value={varietal}
+                    onChangeText={setVarietal}
+                    placeholder="Cabernet Sauvignon"
+                    style={styles.flex}
+                  />
+                </Row>
+                <View style={styles.group}>
+                  <SectionTitle>Colour</SectionTitle>
+                  <Row gap={6}>
+                    {COLOR_OPTIONS.map((option) => (
+                      <Chip
+                        key={option.value}
+                        label={option.label}
+                        selected={color === option.value}
+                        onPress={() => setColor(option.value)}
+                      />
+                    ))}
+                  </Row>
+                </View>
+                <Row gap={theme.space.sm}>
+                  <TextField label="Region" value={region} onChangeText={setRegion} style={styles.flex} />
+                  <TextField label="Country" value={country} onChangeText={setCountry} style={styles.flex} />
+                </Row>
+                <Row gap={theme.space.sm}>
+                  <TextField
+                    label="Drink from"
+                    value={drinkFrom}
+                    onChangeText={setDrinkFrom}
+                    keyboardType="number-pad"
+                    placeholder="2024"
+                    style={styles.narrow}
+                  />
+                  <TextField
+                    label="Drink by"
+                    value={drinkBy}
+                    onChangeText={setDrinkBy}
+                    keyboardType="number-pad"
+                    placeholder="2032"
+                    style={styles.narrow}
+                  />
+                </Row>
+              </View>
+            )}
+
+            <SectionTitle>Purchase</SectionTitle>
+            <Row gap={theme.space.sm}>
+              <TextField
+                label="Price / bottle"
+                value={price}
+                onChangeText={setPrice}
+                keyboardType="decimal-pad"
+                placeholder="40.00"
+                style={styles.flex}
+              />
+              <TextField
+                label="Quantity"
+                value={quantity}
+                onChangeText={setQuantity}
+                keyboardType="number-pad"
+                style={styles.narrow}
+              />
+            </Row>
+            <Row gap={theme.space.sm}>
+              <TextField
+                label="Purchase date"
+                value={purchaseDate}
+                onChangeText={setPurchaseDate}
+                placeholder="YYYY-MM-DD"
+                style={styles.flex}
+              />
+              <TextField
+                label="Store"
+                value={location}
+                onChangeText={setLocation}
+                placeholder="Optional"
+                style={styles.flex}
+              />
+            </Row>
+
+            <View style={styles.group}>
+              <SectionTitle>Status</SectionTitle>
+              <Row gap={6}>
+                <Chip label="In stock" selected={status === "in_stock"} onPress={() => setStatus("in_stock")} />
+                <Chip
+                  label="Ordered"
+                  selected={status === "ordered"}
+                  onPress={() => {
+                    setStatus("ordered");
+                    setSlots([]);
+                  }}
+                />
+              </Row>
+            </View>
+
+            {status === "in_stock" ? (
+              <View style={styles.group}>
+                <SectionTitle>Assign slots ({slots.length}/{qty})</SectionTitle>
+                <Muted>
+                  {qty > slots.length
+                    ? `${qty - slots.length} bottle${qty - slots.length === 1 ? "" : "s"} will stay unplaced.`
+                    : "Every bottle has a slot."}
+                </Muted>
+                {openSlots.length === 0 ? (
+                  <Muted>No free capacity left. Create or widen a storage unit first.</Muted>
+                ) : (
+                  <Row gap={6}>
+                    {openSlots.map((slot) => {
+                      const used = selectedCounts.get(slot.displayCode) ?? 0;
+                      const disabled = slots.length >= qty && used === 0;
+                      return (
+                        <Chip
+                          key={slot.id}
+                          label={`${slot.displayCode}${used > 0 ? ` ×${used}` : ""} · ${slot.remaining} free`}
+                          selected={used > 0}
+                          disabled={disabled}
+                          onPress={() => toggleSlot(slot.displayCode, slot.remaining)}
+                        />
+                      );
+                    })}
+                  </Row>
+                )}
+              </View>
+            ) : null}
+
+            {error ? <Banner message={error} /> : null}
+            {success ? <Banner message={success} tone="info" /> : null}
+
+            <Button
+              label={addBottles.isPending ? "Adding…" : "Add to cellar"}
+              onPress={submit}
+              loading={addBottles.isPending}
+              disabled={!canSubmit}
+            />
+            <Button label="Done" variant="ghost" onPress={onClose} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function WineResult({ wine, onPress }: { wine: WineListItem; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.result, pressed ? styles.resultPressed : null]}
+    >
+      <View style={styles.resultText}>
+        <Body style={styles.resultName}>
+          {wine.producer} · {wine.name}
+          {wine.vintage ? ` ${wine.vintage}` : ""}
+        </Body>
+        <Muted>
+          {[wine.varietal, wine.region].filter(Boolean).join(" · ")} · {wine.inStockCount} in stock ·{" "}
+          {formatMoney(wine.avgPrice)}
+        </Muted>
+      </View>
+      <Badge label={formatRating(wine.myRating)} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: theme.colors.overlay,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: theme.space.lg,
+  },
+  panel: {
+    width: "100%",
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    maxHeight: "90%",
+    overflow: "hidden",
+  },
+  panelDesktop: { maxWidth: 620 },
+  panelMobile: { maxWidth: "100%" },
+  header: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: theme.space.md,
+    padding: theme.space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  headerText: { gap: 2, flexShrink: 1 },
+  title: { color: theme.colors.text, fontSize: theme.font.lg, fontWeight: "700" },
+  close: { color: theme.colors.muted, fontSize: theme.font.sm },
+  body: { padding: theme.space.lg, gap: theme.space.md, paddingBottom: theme.space.xl },
+  group: { gap: theme.space.sm },
+  flex: { flexGrow: 1, flexBasis: 160 },
+  narrow: { width: 120 },
+  selected: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.space.sm,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.accent,
+    padding: theme.space.md,
+  },
+  selectedText: { flexShrink: 1, gap: 2 },
+  selectedName: { fontSize: theme.font.sm, fontWeight: "600" },
+  result: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.space.sm,
+    padding: theme.space.md,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  resultPressed: { opacity: 0.85 },
+  resultText: { flexShrink: 1, gap: 2 },
+  resultName: { fontSize: theme.font.sm, fontWeight: "600" },
+});

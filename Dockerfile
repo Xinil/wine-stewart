@@ -20,7 +20,8 @@ COPY . .
 
 RUN pnpm --filter @wine-stewart/shared build \
  && pnpm --filter @wine-stewart/api build \
- && pnpm --filter @wine-stewart/app exec expo export --platform web --output-dir dist
+ && pnpm --filter @wine-stewart/app exec expo export --platform web --output-dir dist \
+ && node apps/app/scripts/inject-pwa.mjs
 
 # ---- Stage 2: runtime image with production dependencies only ----
 FROM node:22-alpine AS runner

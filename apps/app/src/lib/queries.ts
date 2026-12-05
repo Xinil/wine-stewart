@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AddBottlesResponse,
+  AddPurchaseAndBottlesInput,
+  ConsumeBottleInput,
+  ConsumeBottleResponse,
   CreateInviteInput,
   CreateInviteResponse,
   CreateStorageUnitInput,
@@ -136,6 +140,36 @@ export function useSaveReview() {
   return useMutation({
     mutationFn: (input: UpsertReviewInput) =>
       apiRequest<ReviewSummary>(apiBaseUrl, `/inventories/${inventoryId}/reviews`, {
+        method: "POST",
+        body: input,
+        token,
+      }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useConsumeBottle() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ConsumeBottleInput) =>
+      apiRequest<ConsumeBottleResponse>(
+        apiBaseUrl,
+        `/inventories/${inventoryId}/bottles/consume`,
+        { method: "POST", body: input, token }
+      ),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useAddBottles() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: AddPurchaseAndBottlesInput) =>
+      apiRequest<AddBottlesResponse>(apiBaseUrl, `/inventories/${inventoryId}/bottles/add`, {
         method: "POST",
         body: input,
         token,

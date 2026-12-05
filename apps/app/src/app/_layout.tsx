@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import { queryClient } from "../lib/query-client";
+import { registerServiceWorker } from "../lib/register-service-worker";
 import { theme } from "../theme";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -39,6 +40,10 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

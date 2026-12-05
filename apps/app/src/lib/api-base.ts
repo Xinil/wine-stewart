@@ -40,8 +40,16 @@ export function defaultApiBaseUrl(): string {
   return `http://localhost:${API_PORT}/api`;
 }
 
+/**
+ * Precedence: user override stored on the device, then the build-time EXPO_PUBLIC_API_URL
+ * (EAS profiles point this at the Unraid host), then the platform default.
+ */
 export function resolveApiBaseUrl(override?: string | null): string {
   if (override && override.trim()) return normalizeBaseUrl(override);
+
+  const buildTime = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (buildTime) return normalizeBaseUrl(buildTime);
+
   return defaultApiBaseUrl();
 }
 

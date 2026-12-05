@@ -155,3 +155,47 @@ export function sortWines(
 export function toggleDirection(direction: SortDirection): SortDirection {
   return direction === "asc" ? "desc" : "asc";
 }
+
+/**
+ * Cheap fuzzy match for the Quick Add search: exact > prefix > substring > subsequence.
+ * Subsequence matching only kicks in for queries of 3+ characters so short queries stay useful.
+ */
+export function fuzzyScore(text: string, rawQuery: string): number {
+  const haystack = text.toLowerCase();
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return 1;
+  if (haystack === query) return 100;
+  if (haystack.startsWith(query)) return 80;
+  if (haystack.includes(query)) return 60;
+  if (query.length < 3) return 0;
+
+  let cursor = 0;
+  for (const character of haystack) {
+    if (character === query[cursor]) cursor += 1;
+    if (cursor === query.length) return 20;
+  }
+  return 0;
+}
+
+export function searchWines(wines: WineListItem[], query: string, limit = 8): WineListItem[] {
+  return wines
+    .map((wine) => ({
+      wine,
+      score: Math.max(
+        fuzzyScore(wine.producer, query),
+        fuzzyScore(wine.name, query),
+        fuzzyScore(`${wine.producer} ${wine.name}`, query),
+        fuzzyScore(wine.varietal, query),
+        fuzzyScore(wine.region ?? "", query)
+      ),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        left.wine.producer.localeCompare(right.wine.producer) ||
+        left.wine.name.localeCompare(right.wine.name)
+    )
+    .slice(0, limit)
+    .map((entry) => entry.wine);
+}

@@ -15,10 +15,15 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.winestewart.app"
+      "bundleIdentifier": "com.winestewart.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.winestewart.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1b1013",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -108,6 +108,9 @@ importers:
       expo-status-bar:
         specifier: ~58.0.5
         version: 58.0.5(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.17)(@react-native/metro-config@0.88.1(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      flatpickr:
+        specifier: ^4.6.13
+        version: 4.6.13
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2534,6 +2537,9 @@ packages:
   finalhandler@2.1.1:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
     engines: {node: '>= 18.0.0'}
+
+  flatpickr@4.6.13:
+    resolution: {integrity: sha512-97PMG/aywoYpB4IvbvUJi0RQi8vearvU0oov1WW3k0WZPBMrTQVqekSX5CjSG/M4Q3i6A/0FKXC7RyAoAUUSPw==}
 
   flow-enums-runtime@0.0.6:
     resolution: {integrity: sha512-3PYnM29RFXwvAN6Pc/scUfkI7RwhQ/xqyLUyPNlXUp9S40zI8nup9tUSrTLSVnWGBN38FNiGWbwZOB6uR4OGdw==}
@@ -6455,6 +6461,8 @@ snapshots:
       statuses: 2.0.2
     transitivePeerDependencies:
       - supports-color
+
+  flatpickr@4.6.13: {}
 
   flow-enums-runtime@0.0.6: {}
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import request from "supertest";
 import {
   addBottles,
+  app,
+  auth,
   bootstrapWithInventory,
   consumeBottle,
   createInvitedUser,
@@ -205,7 +208,7 @@ describe("GET /api/inventories/:inventoryId/summary", () => {
 });
 
 describe("GET /api/inventories/:inventoryId/export.csv", () => {
-  it("exports one CSV row per bottle with a header", async () => {
+  it("exports one sheet row per wine, shaped like the import format", async () => {
     const { admin } = await stockedCellar();
 
     const response = await exportCsv(admin.token, admin.inventoryId);
@@ -214,11 +217,31 @@ describe("GET /api/inventories/:inventoryId/export.csv", () => {
     expect(response.headers["content-disposition"]).toContain("attachment");
 
     const lines = response.text.trim().split("\n");
-    expect(lines[0]).toContain("bottle_id");
-    expect(lines[0]).toContain("price_per_bottle");
-    expect(lines).toHaveLength(4);
+    expect(lines[0]).toBe(
+      "Wine,Producer,Yr,Color,Master Varietal,Qty,Location,Price,Drink From,Drink By,Region,Country"
+    );
+    expect(lines).toHaveLength(3);
+    expect(response.text).toContain("Test Producer Test Reserve");
     expect(response.text).toContain("K 1");
-    expect(response.text).toContain("Test Producer");
+    expect(response.text).toContain("2024-01-01,2032-12-31");
+  });
+
+  it("compresses consecutive slot codes into ranges", async () => {
+    const admin = await bootstrapWithInventory();
+    await createUnit(admin.token, admin.inventoryId, {
+      name: "Cellar",
+      unitType: "grid",
+      gridColumns: [{ columnLabel: "C", rowCount: 20 }],
+    });
+    await addBottles(admin.token, admin.inventoryId, {
+      newWine: winePayload(),
+      pricePerBottle: 20,
+      quantityBought: 4,
+      slotDisplayCodes: ["C 16", "C 17", "C 18", "C 19"],
+    });
+
+    const response = await exportCsv(admin.token, admin.inventoryId);
+    expect(response.text).toContain("C 16-19");
   });
 
   it("escapes commas and quotes in wine names", async () => {
@@ -236,7 +259,19 @@ describe("GET /api/inventories/:inventoryId/export.csv", () => {
     });
 
     const response = await exportCsv(admin.token, admin.inventoryId);
-    expect(response.text).toContain('"Reserve, ""Special"" Edition"');
+    expect(response.text).toContain('"Test Producer Reserve, ""Special"" Edition"');
+  });
+
+  it("still offers the per-bottle audit log", async () => {
+    const { admin } = await stockedCellar();
+
+    const response = await request(app)
+      .get(`/api/inventories/${admin.inventoryId}/export/bottles.csv`)
+      .set(auth(admin.token));
+
+    expect(response.status).toBe(200);
+    expect(response.text.split("\n")[0]).toContain("bottle_id");
+    expect(response.text.split("\n")[0]).toContain("price_per_bottle");
   });
 
   it("blocks non-members from exporting", async () => {

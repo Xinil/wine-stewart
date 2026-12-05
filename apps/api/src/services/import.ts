@@ -39,8 +39,8 @@ type MappedRow = {
   varietal: string;
   country: string | null;
   region: string | null;
-  drinkFrom: number | null;
-  drinkBy: number | null;
+  drinkFrom: string | null;
+  drinkBy: string | null;
   quantity: number;
   price: number;
   purchaseDate: string | null;
@@ -78,6 +78,25 @@ function parseQuantity(raw: string): number {
   if (!raw) return 1;
   const parsed = Number.parseInt(raw.replace(/[^0-9-]/g, ""), 10);
   return Number.isFinite(parsed) ? Math.max(0, Math.min(500, parsed)) : 1;
+}
+
+/** Accepts YYYY-MM-DD, YYYY/MM/DD, a bare year (Jan 1) or an ISO timestamp. */
+function parseDrinkDate(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+
+  const yearOnly = value.match(/^(\d{4})$/);
+  if (yearOnly) return `${yearOnly[1]}-01-01`;
+
+  const parts = value.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (parts) {
+    const [, year, month, day] = parts;
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+  return null;
 }
 
 function parsePrice(raw: string): number {
@@ -297,8 +316,8 @@ export async function importWines(
       varietal,
       country: cell(row, columns.country) || null,
       region: cell(row, columns.region) || null,
-      drinkFrom: parseYear(cell(row, columns.drinkFrom)),
-      drinkBy: parseYear(cell(row, columns.drinkBy)),
+      drinkFrom: parseDrinkDate(cell(row, columns.drinkFrom)),
+      drinkBy: parseDrinkDate(cell(row, columns.drinkBy)),
       quantity,
       price: parsePrice(cell(row, columns.price)),
       purchaseDate: cell(row, columns.purchaseDate) || null,

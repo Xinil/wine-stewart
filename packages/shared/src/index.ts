@@ -161,8 +161,8 @@ export const CreateWineSchema = z.object({
   country: z.string().max(100).nullable().optional(),
   region: z.string().max(120).nullable().optional(),
   appellation: z.string().max(150).nullable().optional(),
-  drinkFrom: z.number().int().min(1900).max(2200).nullable().optional(),
-  drinkBy: z.number().int().min(1900).max(2200).nullable().optional(),
+  drinkFrom: z.string().date().nullable().optional(),
+  drinkBy: z.string().date().nullable().optional(),
 });
 
 // Used by the add-bottles flow when a purchase is drunk immediately rather than stored.
@@ -418,8 +418,8 @@ export interface WineListItem {
   country: string | null;
   region: string | null;
   appellation: string | null;
-  drinkFrom: number | null;
-  drinkBy: number | null;
+  drinkFrom: string | null;
+  drinkBy: string | null;
   inStockCount: number;
   orderedCount: number;
   consumedCount: number;
@@ -521,6 +521,21 @@ export interface InventorySummaryResponse {
   recentActivity: ActivityItem[];
 }
 
+
+// Country picker values. Free text is still accepted by the API; this list feeds the dropdown.
+export const DEFAULT_COUNTRY = "USA";
+export const COUNTRIES = [
+  "USA", "France", "Italy", "Spain", "Portugal", "Germany", "Austria", "Switzerland",
+  "United Kingdom", "Ireland", "Belgium", "Netherlands", "Luxembourg", "Denmark", "Sweden",
+  "Norway", "Finland", "Poland", "Czechia", "Slovakia", "Hungary", "Slovenia", "Croatia",
+  "Serbia", "Romania", "Bulgaria", "Greece", "Turkey", "Georgia", "Armenia", "Moldova",
+  "Ukraine", "Cyprus", "Malta", "Canada", "Mexico", "Argentina", "Chile", "Uruguay", "Brazil",
+  "Peru", "Bolivia", "Colombia", "Ecuador", "Australia", "New Zealand", "South Africa",
+  "Namibia", "Morocco", "Tunisia", "Algeria", "Egypt", "Lebanon", "Israel", "Jordan",
+  "China", "Japan", "South Korea", "India", "Thailand", "Vietnam", "Indonesia", "Philippines",
+] as const;
+export type Country = (typeof COUNTRIES)[number] | string;
+
 // ---- Spreadsheet import ----
 // The client parses CSV/TSV into raw cells; the API maps headers, validates each row and reports
 // per-row problems so a whole export can land in one pass.
@@ -572,4 +587,22 @@ export interface ImportWinesResponse {
   unknownLocations: { location: string; count: number }[];
   preview: ImportPreviewRow[];
   issues: ImportIssue[];
+}
+
+// ---- Danger zone ----
+// Destructive actions must echo the confirmation word so a stray click cannot wipe a cellar.
+export const ClearInventoryDataSchema = z.object({
+  confirm: z.literal("Confirm"),
+});
+export type ClearInventoryDataInput = z.infer<typeof ClearInventoryDataSchema>;
+
+export interface ClearInventoryDataResponse {
+  cleared: {
+    wines: number;
+    bottles: number;
+    purchases: number;
+    reviews: number;
+    storageUnits: number;
+    storageSlots: number;
+  };
 }

@@ -92,8 +92,8 @@ export function winePayload(overrides: Record<string, unknown> = {}): Record<str
     country: "France",
     region: "Rhone",
     appellation: null,
-    drinkFrom: 2024,
-    drinkBy: 2032,
+    drinkFrom: "2024-01-01",
+    drinkBy: "2032-12-31",
     ...overrides,
   };
 }

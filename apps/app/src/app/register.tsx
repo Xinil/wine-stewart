@@ -87,6 +87,11 @@ export default function RegisterScreen() {
           autoCapitalize="none"
           placeholder="At least 8 characters"
           hint={password.length > 0 && password.length < 8 ? "Use at least 8 characters." : undefined}
+          returnKeyType="go"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={() => {
+            if (!busy && canSubmit) void submit();
+          }}
         />
         {firstRun ? null : (
           <TextField

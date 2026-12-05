@@ -114,6 +114,7 @@ export async function getInventorySummary(
   userId: string
 ): Promise<InventorySummaryResponse> {
   const currentYear = new Date().getFullYear();
+  const today = new Date().toISOString().slice(0, 10);
   const wineList = await listWines(inventoryId, userId);
 
   let totalValuation = 0;
@@ -135,9 +136,10 @@ export async function getInventorySummary(
     colorCounts.set(wine.color, (colorCounts.get(wine.color) ?? 0) + wine.inStockCount);
 
     // No drinking window on record means nothing rules it out, so it counts as ready.
-    if (wine.drinkFrom !== null && wine.drinkFrom > currentYear) {
+    // ISO dates compare lexicographically, so the window is a plain string comparison.
+    if (wine.drinkFrom !== null && wine.drinkFrom > today) {
       drinkingWindow.tooYoung += wine.inStockCount;
-    } else if (wine.drinkBy !== null && wine.drinkBy < currentYear) {
+    } else if (wine.drinkBy !== null && wine.drinkBy < today) {
       drinkingWindow.pastPeak += wine.inStockCount;
     } else {
       drinkingWindow.ready += wine.inStockCount;
@@ -265,6 +267,109 @@ export async function exportBottlesCsv(inventoryId: string): Promise<string> {
         row.consumedBy,
         row.removalReason,
         row.occasionNote,
+      ]
+        .map(csvValue)
+        .join(",")
+    );
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+const COLOR_LABELS: Record<WineColor, string> = {
+  red: "Red",
+  white: "White",
+  rose: "Rosé",
+  sparkling: "Sparkling",
+  dessert_fortified: "Dessert/Fortified",
+  orange: "Orange",
+};
+
+/** "C 6","C 7","C 8" -> "C 6-8"; unrelated codes stay separate. */
+export function compressSlotCodes(codes: string[]): string {
+  const groups = new Map<string, number[]>();
+  const loose: string[] = [];
+
+  for (const code of codes) {
+    const match = code.match(/^(.*?)(\d+)$/);
+    if (!match) {
+      loose.push(code);
+      continue;
+    }
+    const prefix = (match[1] ?? "").trim();
+    const value = Number.parseInt(match[2] as string, 10);
+    const bucket = groups.get(prefix) ?? [];
+    bucket.push(value);
+    groups.set(prefix, bucket);
+  }
+
+  const parts: string[] = [];
+  for (const [prefix, values] of groups) {
+    const sorted = [...new Set(values)].sort((a, b) => a - b);
+    let runStart = sorted[0] as number;
+    let previous = runStart;
+    const flush = () => {
+      const head = prefix ? `${prefix} ` : "";
+      parts.push(runStart === previous ? `${head}${runStart}` : `${head}${runStart}-${previous}`);
+    };
+    for (const value of sorted.slice(1)) {
+      if (value === previous + 1) {
+        previous = value;
+        continue;
+      }
+      flush();
+      runStart = value;
+      previous = value;
+    }
+    flush();
+  }
+
+  return [...parts, ...loose].sort().join("; ");
+}
+
+/**
+ * One row per wine, shaped exactly like the import sheet so an export can be re-imported.
+ * Slots are stored in the "Location" column and ranges are compressed for readability.
+ */
+export async function exportWineSheetCsv(inventoryId: string, userId: string): Promise<string> {
+  const wineList = await listWines(inventoryId, userId);
+  const sorted = [...wineList].sort((left, right) =>
+    `${left.producer} ${left.name}`.localeCompare(`${right.producer} ${right.name}`)
+  );
+
+  const header = [
+    "Wine",
+    "Producer",
+    "Yr",
+    "Color",
+    "Master Varietal",
+    "Qty",
+    "Location",
+    "Price",
+    "Drink From",
+    "Drink By",
+    "Region",
+    "Country",
+  ];
+
+  const lines = [header.map(csvValue).join(",")];
+
+  for (const wine of sorted) {
+    const combined = wine.producer ? `${wine.producer} ${wine.name}` : wine.name;
+    lines.push(
+      [
+        combined,
+        wine.producer,
+        wine.vintage,
+        COLOR_LABELS[wine.color] ?? wine.color,
+        wine.varietal,
+        wine.inStockCount,
+        compressSlotCodes(wine.slotBadges),
+        wine.avgPrice === null ? "" : wine.avgPrice.toFixed(2),
+        wine.drinkFrom,
+        wine.drinkBy,
+        wine.region,
+        wine.country,
       ]
         .map(csvValue)
         .join(",")

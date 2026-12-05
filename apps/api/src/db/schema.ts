@@ -134,8 +134,8 @@ export const wines = pgTable(
     country: text("country"),
     region: text("region"),
     appellation: text("appellation"),
-    drinkFrom: integer("drink_from"),
-    drinkBy: integer("drink_by"),
+    drinkFrom: date("drink_from"),
+    drinkBy: date("drink_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("idx_wines_inventory").on(t.inventoryId)]

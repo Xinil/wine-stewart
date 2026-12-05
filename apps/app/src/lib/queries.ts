@@ -3,6 +3,7 @@ import type {
   AddBottlesResponse,
   AddPurchaseAndBottlesInput,
   BootstrapStatus,
+  ClearInventoryDataResponse,
   ImportWinesInput,
   ImportWinesResponse,
   ConsumeBottleInput,
@@ -221,5 +222,20 @@ export function useImportWines() {
     onSuccess: (result) => {
       if (!result.dryRun) invalidateCellar(queryClient, inventoryId);
     },
+  });
+}
+
+export function useClearInventoryData() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (confirm: string) =>
+      apiRequest<ClearInventoryDataResponse>(apiBaseUrl, `/inventories/${inventoryId}/danger/data`, {
+        method: "DELETE",
+        body: { confirm },
+        token,
+      }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
   });
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { DEFAULT_COUNTRY } from "@wine-stewart/shared";
 import type {
   AddPurchaseAndBottlesInput,
   RemovalReason,
@@ -12,6 +13,8 @@ import { useAuth } from "../lib/auth-context";
 import { formatMoney, formatRating, wineLabel } from "../lib/format";
 import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
 import { COLOR_OPTIONS, searchWines } from "../lib/wine-filters";
+import { CountryField } from "./country-field";
+import { DateField } from "./date-field";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import {
@@ -48,7 +51,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   const [color, setColor] = useState<WineColor>("red");
   const [varietal, setVarietal] = useState("");
   const [region, setRegion] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
   const [drinkFrom, setDrinkFrom] = useState("");
   const [drinkBy, setDrinkBy] = useState("");
 
@@ -78,7 +81,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     setColor("red");
     setVarietal("");
     setRegion("");
-    setCountry("");
+    setCountry(DEFAULT_COUNTRY);
     setDrinkFrom("");
     setDrinkBy("");
     setPrice("");
@@ -193,8 +196,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
               country: country.trim() || null,
               region: region.trim() || null,
               appellation: null,
-              drinkFrom: drinkFrom.trim() ? Number.parseInt(drinkFrom, 10) : null,
-              drinkBy: drinkBy.trim() ? Number.parseInt(drinkBy, 10) : null,
+              drinkFrom: drinkFrom.trim() || null,
+              drinkBy: drinkBy.trim() || null,
             },
           };
 
@@ -331,24 +334,23 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                 </View>
                 <Row gap={theme.space.sm}>
                   <TextField label="Region" value={region} onChangeText={setRegion} style={styles.flex} />
-                  <TextField label="Country" value={country} onChangeText={setCountry} style={styles.flex} />
+                  <CountryField value={country} onChange={setCountry} />
                 </Row>
                 <Row gap={theme.space.sm}>
-                  <TextField
+                  <DateField
                     label="Drink from"
                     value={drinkFrom}
-                    onChangeText={setDrinkFrom}
-                    keyboardType="number-pad"
-                    placeholder="2024"
-                    style={styles.narrow}
+                    onChange={setDrinkFrom}
+                    placeholder="YYYY-MM-DD"
+                    style={styles.flex}
                   />
-                  <TextField
+                  <DateField
                     label="Drink by"
                     value={drinkBy}
-                    onChangeText={setDrinkBy}
-                    keyboardType="number-pad"
-                    placeholder="2032"
-                    style={styles.narrow}
+                    onChange={setDrinkBy}
+                    placeholder="YYYY-MM-DD"
+                    hint="A full date makes “drink by” meaningful."
+                    style={styles.flex}
                   />
                 </Row>
               </View>
@@ -373,11 +375,10 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
               />
             </Row>
             <Row gap={theme.space.sm}>
-              <TextField
+              <DateField
                 label="Purchase date"
                 value={purchaseDate}
-                onChangeText={setPurchaseDate}
-                placeholder="YYYY-MM-DD"
+                onChange={setPurchaseDate}
                 style={styles.flex}
               />
               <TextField
@@ -471,6 +472,21 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                 </Muted>
                 {openSlots.length === 0 ? (
                   <Muted>No free capacity left. Create or widen a storage unit first.</Muted>
+                ) : slots.length >= qty && qty > 0 ? (
+                  // Every bottle has a slot: collapse to the chosen ones so a mistake is one tap away.
+                  <>
+                    <Row gap={6}>
+                      {slots.map((code, index) => (
+                        <Chip
+                          key={`${code}-${index}`}
+                          label={`${code} ×`}
+                          selected
+                          onPress={() => setSlots((current) => current.filter((_, i) => i !== index))}
+                        />
+                      ))}
+                    </Row>
+                    <Muted>Tap a slot to free it; the open list comes back.</Muted>
+                  </>
                 ) : (
                   <>
                     <TextField

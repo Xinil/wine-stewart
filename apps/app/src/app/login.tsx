@@ -62,6 +62,11 @@ export default function LoginScreen() {
           secureTextEntry
           autoCapitalize="none"
           placeholder="Your password"
+          returnKeyType="go"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={() => {
+            if (!busy && email.trim() && password) void submit();
+          }}
         />
 
         <Button

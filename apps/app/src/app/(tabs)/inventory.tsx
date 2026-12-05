@@ -1,5 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import type { WineColor, WineListItem } from "@wine-stewart/shared";
 import { QuickAddModal } from "../../components/quick-add-modal";
@@ -42,7 +51,7 @@ import { theme } from "../../theme";
 export default function InventoryScreen() {
   const router = useRouter();
   const isDesktop = useIsDesktop();
-  const { activeMembership } = useAuth();
+  const { activeMembership, apiBaseUrl, token } = useAuth();
   const winesQuery = useWines();
   const unitsQuery = useStorageUnits();
 
@@ -56,8 +65,43 @@ export default function InventoryScreen() {
   const [selectedWineId, setSelectedWineId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [consumeOpen, setConsumeOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState<string | null>(null);
 
   const canWrite = activeMembership ? activeMembership.role !== "viewer" : false;
+
+  const exportCsv = async () => {
+    if (!token || !activeMembership) return;
+    setExporting(true);
+    setExportNote(null);
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/inventories/${activeMembership.inventoryId}/export.csv`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.ok) throw new Error(`Export failed (${response.status})`);
+      const csv = await response.text();
+      const stamp = new Date().toISOString().slice(0, 10);
+
+      if (Platform.OS === "web" && typeof document !== "undefined") {
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `wine-stewart-${stamp}.csv`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        setExportNote(`Exported ${activeMembership.inventoryName} to CSV.`);
+      } else {
+        await Share.share({ message: csv, title: `Wine Stewart ${stamp}.csv` });
+        setExportNote("Share sheet opened with the CSV.");
+      }
+    } catch (err) {
+      setExportNote(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const currentYear = new Date().getFullYear();
   const wines = winesQuery.data ?? [];
@@ -154,17 +198,35 @@ export default function InventoryScreen() {
           {visible.length} of {wines.length} wine{wines.length === 1 ? "" : "s"}
           {status !== "all" ? ` · ${statusLabel}` : ""}
         </Muted>
-        {canWrite ? (
-          <View style={styles.actions}>
-            <Button label="+ Add Wine" style={styles.actionButton} onPress={() => setAddOpen(true)} />
+        <View style={styles.actions}>
+          {canWrite ? (
+            <>
+              <Button label="+ Add Wine" style={styles.actionButton} onPress={() => setAddOpen(true)} />
+              <Button
+                label="Consume Bottle"
+                variant="secondary"
+                style={styles.actionButton}
+                onPress={() => setConsumeOpen(true)}
+              />
+            </>
+          ) : null}
+          {canWrite ? (
             <Button
-              label="Consume Bottle"
+              label="Import"
               variant="secondary"
               style={styles.actionButton}
-              onPress={() => setConsumeOpen(true)}
+              onPress={() => router.push("/import")}
             />
-          </View>
-        ) : null}
+          ) : null}
+          <Button
+            label={exporting ? "Exporting…" : "Export"}
+            variant="secondary"
+            loading={exporting}
+            style={styles.actionButton}
+            onPress={() => void exportCsv()}
+          />
+        </View>
+        {exportNote ? <Muted>{exportNote}</Muted> : null}
       </View>
 
       <TextField

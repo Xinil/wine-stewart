@@ -65,8 +65,9 @@ export function matchesSearch(wine: WineListItem, rawQuery: string): boolean {
  * too young or past its peak.
  */
 export function isReadyToDrink(wine: WineListItem, currentYear: number): boolean {
-  const started = wine.drinkFrom === null || wine.drinkFrom <= currentYear;
-  const notOver = wine.drinkBy === null || wine.drinkBy >= currentYear;
+  const today = new Date().toISOString().slice(0, 10);
+  const started = wine.drinkFrom === null || wine.drinkFrom.slice(0, 10) <= today;
+  const notOver = wine.drinkBy === null || wine.drinkBy.slice(0, 10) >= today;
   return started && notOver;
 }
 

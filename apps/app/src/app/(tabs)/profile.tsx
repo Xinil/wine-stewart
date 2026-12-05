@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
+import { DangerZone } from "../../components/danger-zone";
 import { InvitePanel } from "../../components/invite-panel";
 import { ServerUrlModal } from "../../components/server-url-modal";
 import { StorageUnitBuilder } from "../../components/storage-unit-builder";
@@ -106,6 +107,10 @@ export default function ProfileScreen() {
       )}
 
       <InvitePanel />
+
+      {activeMembership?.role === "owner" ? (
+        <DangerZone inventoryName={activeMembership.inventoryName} />
+      ) : null}
 
       {/* AGPL section 13: network users get an offer of the corresponding source. */}
       <View style={styles.license}>

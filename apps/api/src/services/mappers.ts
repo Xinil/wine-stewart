@@ -25,8 +25,8 @@ export function toWineListItem(row: {
   country: string | null;
   region: string | null;
   appellation: string | null;
-  drinkFrom: number | null;
-  drinkBy: number | null;
+  drinkFrom: string | null;
+  drinkBy: string | null;
   inStockCount: number | string;
   orderedCount: number | string;
   consumedCount: number | string;

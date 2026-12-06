@@ -135,7 +135,7 @@ export default function InventoryScreen() {
         <EmptyState
           title="No cellar yet"
           body="Once someone invites you to a cellar, its bottles show up here."
-          action={<Button label="Open profile" onPress={() => router.push("/profile")} />}
+          action={<Button label="Open settings" onPress={() => router.push("/settings")} />}
         />
       </Screen>
     );
@@ -373,7 +373,7 @@ export default function InventoryScreen() {
           <Card>
             <Muted>
               {wines.length === 0
-                ? "No bottles yet. Add a storage unit from Profile, then log your first purchase."
+                ? "No bottles yet. Add a storage unit from Settings, then log your first purchase."
                 : "Nothing matches those filters. Try clearing the search or status."}
             </Muted>
           </Card>

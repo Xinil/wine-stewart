@@ -235,6 +235,39 @@ const slotKey = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase
 // Matching ignores spacing/case so sheet typos like "FRIDGEON 3" still find "Fridge on 3".
 const slotMatchKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/**
+ * Exports describe fridge positions loosely ("Fridge on 3", "Fridgeon bottom", "FRIDGEON 5")
+ * while the cellar names them "Fridge - Shelf 3" / "Fridge - Bottom". Both collapse to one key
+ * so the importer can place the bottle on the right shelf.
+ */
+function locationAlias(value: string): string | null {
+  const text = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (!text) return null;
+
+  // "Fridge on Shelf 1" leaves a dangling "on" in the unit capture.
+  const cleanUnit = (value: string | undefined) =>
+    (value ?? "").trim().replace(/\s*on$/i, "").trim();
+
+  const shelf = text.match(/^(.+?)\s*-?\s*shelf\s*(\d{1,3})$/);
+  if (shelf) return `${cleanUnit(shelf[1])}|shelf|${shelf[2]}`;
+
+  // "Fridge on 3" and "Fridgeon 3" both mean shelf 3; group 1 keeps the unit only.
+  const onMatch = text.match(/^(.+?)\s*on\s+(bottom|\d{1,3})$/);
+  if (onMatch) {
+    const unit = cleanUnit(onMatch[1]);
+    const target = onMatch[2] as string;
+    return target === "bottom" ? `${unit}|bottom` : `${unit}|shelf|${target}`;
+  }
+
+  const bottom = text.match(/^(.+?)\s*-?\s*bottom$/);
+  if (bottom) return `${cleanUnit(bottom[1])}|bottom`;
+
+  return null;
+}
+
 function isBlankRow(row: Record<string, string | null>): boolean {
   return Object.values(row).every((value) => (value ?? "").toString().trim() === "");
 }
@@ -358,7 +391,12 @@ export async function importWines(
       .from(storageSlots)
       .where(eq(storageSlots.inventoryId, inventoryId))
       .for("update");
-    const slotByCode = new Map(slotRows.map((row) => [slotMatchKey(row.displayCode), row]));
+    const slotLookup = new Map<string, (typeof slotRows)[number]>();
+    for (const slot of slotRows) {
+      slotLookup.set(`code:${slotMatchKey(slot.displayCode)}`, slot);
+      const alias = locationAlias(slot.displayCode);
+      if (alias) slotLookup.set(`alias:${alias}`, slot);
+    }
 
     const existingWines = await tx
       .select({
@@ -402,9 +440,18 @@ export async function importWines(
       const resolvedCodes: string[] = [];
       let unplaced = 0;
 
+      const lookup = (code: string) => {
+        const alias = locationAlias(code);
+        return (
+          slotLookup.get(`code:${slotMatchKey(code)}`) ??
+          (alias ? slotLookup.get(`alias:${alias}`) : undefined)
+        );
+      };
+
+      // First pass: one bottle per location named in the sheet.
       for (const code of row.locations) {
         if (resolvedCodes.length >= row.quantity) break;
-        const slot = slotByCode.get(slotMatchKey(code));
+        const slot = lookup(code);
         if (!slot) {
           unknown.set(code, (unknown.get(code) ?? 0) + 1);
           warnings.push(`Location “${code}” is not a slot in this cellar`);
@@ -415,11 +462,23 @@ export async function importWines(
           warnings.push(`Location “${slot.displayCode}” is full`);
           continue;
         }
-        // A bulk shelf takes several bottles; a grid cell takes one.
-        const free = slot.capacity - used;
-        const wanted = Math.min(free, row.quantity - resolvedCodes.length);
-        occupancy.set(slot.id, used + wanted);
-        for (let copy = 0; copy < wanted; copy += 1) resolvedCodes.push(slot.displayCode);
+        occupancy.set(slot.id, used + 1);
+        resolvedCodes.push(slot.displayCode);
+      }
+
+      // Second pass: bulk shelves hold the rest of the quantity named for them.
+      if (resolvedCodes.length < row.quantity) {
+        for (const displayCode of [...new Set(resolvedCodes)]) {
+          const slot = lookup(displayCode);
+          if (!slot) continue;
+          let used = occupancy.get(slot.id) ?? 0;
+          while (resolvedCodes.length < row.quantity && used < slot.capacity) {
+            occupancy.set(slot.id, used + 1);
+            resolvedCodes.push(slot.displayCode);
+            used += 1;
+          }
+          if (resolvedCodes.length >= row.quantity) break;
+        }
       }
 
       unplaced = Math.max(0, row.quantity - resolvedCodes.length);
@@ -527,7 +586,7 @@ export async function importWines(
             inventoryId,
             wineId,
             purchaseId,
-            slotId: code ? (slotByCode.get(slotMatchKey(code))?.id ?? null) : null,
+            slotId: code ? (slotLookup.get(`code:${slotMatchKey(code)}`)?.id ?? null) : null,
             sizeMl: row.sizeMl,
             status: "in_stock" as const,
           };
@@ -551,4 +610,10 @@ export async function importWines(
   return result;
 }
 
-export const importInternals = { expandLocations, splitProducer, splitSize, mapColor };
+export const importInternals = {
+  expandLocations,
+  splitProducer,
+  splitSize,
+  mapColor,
+  locationAlias,
+};

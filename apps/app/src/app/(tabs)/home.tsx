@@ -67,7 +67,7 @@ export default function HomeScreen() {
         <EmptyState
           title="No cellar yet"
           body="Your account is active, but no cellar has been shared with you. Ask an owner for an invite, or create your own storage once you have access."
-          action={<Button label="Open profile" onPress={() => router.push("/profile")} />}
+          action={<Button label="Open settings" onPress={() => router.push("/settings")} />}
         />
       </Screen>
     );

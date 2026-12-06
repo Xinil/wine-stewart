@@ -6,12 +6,12 @@ import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { InventorySwitcher } from "./inventory-switcher";
 
-type NavHref = "/home" | "/inventory" | "/profile";
+type NavHref = "/home" | "/inventory" | "/settings";
 
 const NAV_ITEMS: { href: NavHref; label: string; monogram: string }[] = [
   { href: "/home", label: "Home", monogram: "H" },
   { href: "/inventory", label: "Inventory", monogram: "I" },
-  { href: "/profile", label: "Profile", monogram: "P" },
+  { href: "/settings", label: "Settings", monogram: "S" },
 ];
 
 export function Brand({ compact = false }: { compact?: boolean }) {

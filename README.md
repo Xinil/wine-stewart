@@ -110,7 +110,7 @@ stack, GHCR image plus DockerMan template, first-run checklist and troubleshooti
 
 ## App (Expo)
 
-`apps/app` uses Expo Router with three tabs - Home, Inventory, Profile - and one responsive shell:
+`apps/app` uses Expo Router with three tabs - Home, Inventory, Settings - and one responsive shell:
 a left rail at >= 768px, a bottom bar below that. Every screen is built from React Native
 primitives so desktop web, mobile web, iOS and Android share the same code.
 
@@ -126,12 +126,12 @@ pnpm build:web                              # static export to apps/app/dist
 | Web, served by the Express/Unraid host | `<origin>/api` (same-origin, no CORS) |
 | Web, Expo dev server on :8081 | `http://localhost:4000/api` |
 | Native dev with Metro on a LAN host | `http://<metro-host>:4000/api` |
-| Manual override (Login or Profile) | stored value wins |
+| Manual override (Login or Settings) | stored value wins |
 
 The token and the override live behind `src/lib/storage.ts` - `localStorage` on web,
 `expo-secure-store` on native - so credentials never sit in AsyncStorage on device.
 
-Profile hosts the Storage Unit Builder (grid, fridge shelves, bulk bins) with a live preview of the
+Settings hosts the Storage Unit Builder (grid, fridge shelves, bulk bins) with a live preview of the
 codes `planStorageSlots()` will create, plus member/invite management for owners and instance admins.
 
 ## Tests

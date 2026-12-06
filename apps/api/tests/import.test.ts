@@ -223,3 +223,63 @@ describe("POST /api/inventories/:inventoryId/import", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("fridge location aliases", () => {
+  async function fridgeUnit(admin: { token: string; inventoryId: string }) {
+    const response = await createUnit(admin.token, admin.inventoryId, {
+      name: "Fridge",
+      shortPrefix: "Fridge -",
+      unitType: "unstructured",
+      shelves: [
+        { shelfLabel: "Shelf 1", bulkCapacity: 20 },
+        { shelfLabel: "Shelf 2", bulkCapacity: 20 },
+        { shelfLabel: "Shelf 3", bulkCapacity: 20 },
+        { shelfLabel: "Bottom", bulkCapacity: 20 },
+      ],
+    });
+    if (response.status !== 201) throw new Error(JSON.stringify(response.body));
+    return response.body;
+  }
+
+  it("maps 'Fridge on 3' and 'Fridgeon bottom' onto the real slot codes", async () => {
+    const admin = await bootstrapWithInventory();
+    const unit = await fridgeUnit(admin);
+    const codes = unit.slots.map((slot: { displayCode: string }) => slot.displayCode).sort();
+    expect(codes).toEqual(["Fridge - Bottom", "Fridge - Shelf 1", "Fridge - Shelf 2", "Fridge - Shelf 3"]);
+
+    const response = await importWines(admin.token, admin.inventoryId, [
+      row("Alias One", "2024", "White", "Chardonnay", "1", "Fridge on 3"),
+      row("Alias Two", "2024", "White", "Chardonnay", "1", "Fridgeon bottom"),
+      row("Alias Three", "2024", "White", "Chardonnay", "1", "FRIDGEON 3"),
+      row("Alias Four", "2024", "White", "Chardonnay", "1", "Fridge on Shelf 1"),
+      row("Alias Five", "2024", "White", "Chardonnay", "2", "Fridge on 1-2"),
+    ]);
+
+    expect(response.status).toBe(200);
+    const slotsByWine = Object.fromEntries(
+      response.body.preview.map((entry: { name: string; slotCodes: string[] }) => [
+        entry.name,
+        entry.slotCodes,
+      ])
+    );
+    expect(slotsByWine["Alias One"]).toEqual(["Fridge - Shelf 3"]);
+    expect(slotsByWine["Alias Two"]).toEqual(["Fridge - Bottom"]);
+    expect(slotsByWine["Alias Three"]).toEqual(["Fridge - Shelf 3"]);
+    expect(slotsByWine["Alias Four"]).toEqual(["Fridge - Shelf 1"]);
+    expect(slotsByWine["Alias Five"]).toEqual(["Fridge - Shelf 1", "Fridge - Shelf 2"]);
+    expect(response.body.unknownLocations).toEqual([]);
+    expect(response.body.unplacedBottles).toBe(0);
+  });
+
+  it("leaves genuinely unknown shelves unplaced", async () => {
+    const admin = await bootstrapWithInventory();
+    await fridgeUnit(admin);
+
+    const response = await importWines(admin.token, admin.inventoryId, [
+      row("Alias Missing", "2024", "White", "Chardonnay", "1", "Fridge on 9"),
+    ]);
+
+    expect(response.body.preview[0].slotCodes).toEqual([]);
+    expect(response.body.unknownLocations).toEqual([{ location: "Fridge on 9", count: 1 }]);
+  });
+});

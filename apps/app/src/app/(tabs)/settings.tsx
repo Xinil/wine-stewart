@@ -21,7 +21,7 @@ import {
 import { useAuth } from "../../lib/auth-context";
 import { theme } from "../../theme";
 
-export default function ProfileScreen() {
+export default function SettingsScreen() {
   const {
     user,
     memberships,
@@ -39,7 +39,7 @@ export default function ProfileScreen() {
     <Screen>
       <View style={styles.heading}>
         <SectionTitle>Account</SectionTitle>
-        <Title>Profile & cellar setup</Title>
+        <Title>Settings & cellar setup</Title>
       </View>
 
       <Card title="Signed in as">

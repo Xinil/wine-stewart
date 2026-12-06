@@ -86,8 +86,8 @@ for the next CA update check). Migrations run automatically on start.
 ## First-run checklist
 
 1. Open the WebUI and register — that account is the instance admin and gets a default cellar.
-2. Profile → Storage Unit Builder → create your first unit (codes preview live).
-3. Profile → Members & invites → invite family members as `viewer` or `editor`.
+2. Settings → Storage Unit Builder → create your first unit (codes preview live).
+3. Settings → Members & invites → invite family members as `viewer` or `editor`.
 4. Share `http://<unraid-ip>:4000/` — phones on the LAN can use it too; the app defaults to
    same-origin `/api`, so no CORS setup is needed.
 

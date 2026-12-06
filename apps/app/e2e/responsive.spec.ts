@@ -142,6 +142,22 @@ async function expectScrollableSheet(page: Page, viewportHeight: number) {
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight + 1);
 }
 
+
+async function expectBrandMark(page: Page, size: number) {
+  const mark = page.getByTestId("brand-mark");
+  await expect(mark).toBeVisible();
+  const info = await mark.evaluate((el) => {
+    const img = el.querySelector("img");
+    return {
+      width: Math.round(el.getBoundingClientRect().width),
+      src: img ? img.currentSrc || img.src : "",
+    };
+  });
+  expect(info.width).toBe(size);
+  // The bundled brand asset must actually resolve, not fall back to an empty box.
+  expect(info.src).toContain("brand/logo");
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -164,6 +180,7 @@ test.describe("desktop", () => {
     await openSeededSession(page.context(), page);
 
     await expect(page.getByTestId("side-rail")).toBeVisible();
+    await expectBrandMark(page, 24);
     await expect(page.getByTestId("bottom-bar")).toHaveCount(0);
 
     const panel = await openWineModal(page);
@@ -239,6 +256,7 @@ test.describe("mobile", () => {
     await openSeededSession(page.context(), page);
 
     await expect(page.getByTestId("bottom-bar")).toBeVisible();
+    await expectBrandMark(page, 20);
     await expect(page.getByTestId("side-rail")).toHaveCount(0);
 
     const panel = await openWineModal(page);

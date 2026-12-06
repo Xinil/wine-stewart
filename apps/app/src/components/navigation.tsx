@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../lib/auth-context";
 import { useIsDesktop } from "../lib/use-responsive";
@@ -17,7 +17,12 @@ const NAV_ITEMS: { href: NavHref; label: string; monogram: string }[] = [
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <View style={styles.brand}>
-      <View style={styles.brandDot} />
+      <Image
+        testID="brand-mark"
+        source={require("../../assets/images/brand/logo.png")}
+        style={[styles.brandMark, compact ? styles.brandMarkCompact : null]}
+        accessibilityIgnoresInvertColors
+      />
       <Text style={[styles.brandText, compact ? styles.brandTextCompact : null]}>Wine Stewart</Text>
     </View>
   );
@@ -121,7 +126,8 @@ export function AppHeader() {
 
 const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.accent },
+  brandMark: { width: 24, height: 24, borderRadius: 7 },
+  brandMarkCompact: { width: 20, height: 20, borderRadius: 6 },
   brandText: { color: theme.colors.text, fontSize: theme.font.lg, fontWeight: "700", letterSpacing: -0.3 },
   brandTextCompact: { fontSize: theme.font.md },
 

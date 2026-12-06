@@ -2,7 +2,10 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type {
   AddBottlesResponse,
   AddPurchaseAndBottlesInput,
+  PurchaseSummary,
   ReviewSummary,
+  UpdatePurchaseInput,
+  UpdateWineInput,
   WineDetailResponse,
   WineListItem,
 } from "@wine-stewart/shared";
@@ -354,4 +357,75 @@ export async function addBottles(
       ).length,
     };
   });
+}
+
+/** Edits the wine's identity. Price and purchase metadata live on purchases. */
+export async function updateWine(
+  inventoryId: string,
+  wineId: string,
+  userId: string,
+  input: UpdateWineInput
+): Promise<WineListItem> {
+  const rows = await db
+    .update(wines)
+    .set({
+      producer: input.producer.trim(),
+      name: input.name.trim(),
+      vintage: input.vintage ?? null,
+      color: input.color,
+      varietal: input.varietal.trim(),
+      country: input.country ?? null,
+      region: input.region ?? null,
+      appellation: input.appellation ?? null,
+      drinkFrom: input.drinkFrom ?? null,
+      drinkBy: input.drinkBy ?? null,
+    })
+    .where(and(eq(wines.id, wineId), eq(wines.inventoryId, inventoryId)))
+    .returning({ id: wines.id });
+
+  if (rows.length === 0) {
+    throw ApiError.notFound("Wine not found in this inventory", "WINE_NOT_FOUND");
+  }
+
+  const refreshed = await db
+    .select(wineSelection(userId))
+    .from(wines)
+    .where(eq(wines.id, wineId))
+    .limit(1);
+
+  const row = refreshed[0];
+  if (!row) throw new Error("Wine disappeared during update");
+  return toWineListItem(row);
+}
+
+/** Fixes a purchase's price/date/quantity — this is how bottle prices get corrected. */
+export async function updatePurchase(
+  inventoryId: string,
+  wineId: string,
+  purchaseId: string,
+  input: UpdatePurchaseInput
+): Promise<PurchaseSummary> {
+  const rows = await db
+    .update(purchases)
+    .set({
+      purchaseDate: input.purchaseDate,
+      pricePerBottle: input.pricePerBottle.toFixed(2),
+      quantityBought: input.quantityBought,
+      purchaseLocation: input.purchaseLocation ?? null,
+      notes: input.notes ?? null,
+    })
+    .where(
+      and(
+        eq(purchases.id, purchaseId),
+        eq(purchases.wineId, wineId),
+        eq(purchases.inventoryId, inventoryId)
+      )
+    )
+    .returning();
+
+  const updated = rows[0];
+  if (!updated) {
+    throw ApiError.notFound("Purchase not found for this wine", "PURCHASE_NOT_FOUND");
+  }
+  return toPurchaseSummary(updated);
 }

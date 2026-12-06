@@ -49,11 +49,12 @@ export function DateField({
   label,
   value,
   onChange,
-  placeholder = "YYYY-MM-DD",
+  placeholder,
   hint,
   style,
   minDate,
   maxDate,
+  withTime = false,
 }: {
   label: string;
   value: string;
@@ -63,6 +64,8 @@ export function DateField({
   style?: StyleProp<ViewStyle>;
   minDate?: string;
   maxDate?: string;
+  /** Adds an HH:mm picker; values then read "YYYY-MM-DD HH:mm". */
+  withTime?: boolean;
 }) {
   const anchorRef = useRef<HTMLElement | null>(null);
 
@@ -93,7 +96,9 @@ export function DateField({
 
       const instance = flatpickr(input, {
         defaultDate: value || undefined,
-        dateFormat: "Y-m-d",
+        dateFormat: withTime ? "Y-m-d H:i" : "Y-m-d",
+        enableTime: withTime,
+        time_24hr: true,
         disableMobile: true,
         closeOnSelect: true,
         positionElement: anchor ?? undefined,
@@ -121,7 +126,9 @@ export function DateField({
         label={label}
         value={value}
         onChangeText={onChange}
-        placeholder={placeholder}
+        placeholder={
+          placeholder ?? (withTime ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD")
+        }
         hint={hint}
         autoCapitalize="none"
         autoCorrect={false}

@@ -141,12 +141,18 @@ export async function consumeBottle(
       );
     }
 
+    const consumedAt = input.consumedAt ? new Date(input.consumedAt) : new Date();
+    // Keep the review on the calendar day the user picked, not the UTC day it maps to.
+    const consumedDate = input.consumedAt
+      ? input.consumedAt.slice(0, 10)
+      : new Date().toLocaleDateString("en-CA");
+
     const rows = await tx
       .update(bottles)
       .set({
         status: "consumed",
         slotId: null,
-        consumedAt: new Date(),
+        consumedAt,
         consumedByUserId: userId,
         removalReason: input.removalReason,
         occasionNote: input.occasionNote ?? null,
@@ -174,7 +180,7 @@ export async function consumeBottle(
           wineId: bottle.wineId,
           bottleId: bottle.id,
           userId,
-          reviewDate: input.review.reviewDate ?? new Date().toISOString().slice(0, 10),
+          reviewDate: input.review.reviewDate ?? consumedDate,
           rating: input.review.rating,
           description: input.review.description,
         })

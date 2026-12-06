@@ -214,6 +214,8 @@ export const ConsumeBottleSchema = z.object({
   slotDisplayCode: z.string().min(1).optional(),
   removalReason: RemovalReasonEnum.default("drank"),
   occasionNote: z.string().max(500).optional(),
+  // ISO date-time; omitted means "now".
+  consumedAt: z.string().datetime({ local: true, offset: true }).optional(),
   review: z
     .object({
       rating: z.number().int().min(1).max(10),
@@ -224,6 +226,31 @@ export const ConsumeBottleSchema = z.object({
 }).refine((data) => Boolean(data.bottleId || data.slotDisplayCode), {
   message: "Either bottleId or slotDisplayCode is required",
 });
+
+// Editing a wine's identity/details (price lives on its purchases, see UpdatePurchaseSchema).
+export const UpdateWineSchema = z.object({
+  // Blank is allowed: sheet imports keep the producer inside the name.
+  producer: z.string().max(200),
+  name: z.string().min(1).max(200),
+  vintage: z.number().int().min(1500).max(2200).nullable().optional(),
+  color: WineColorEnum,
+  varietal: z.string().min(1).max(200),
+  country: z.string().max(100).nullable().optional(),
+  region: z.string().max(150).nullable().optional(),
+  appellation: z.string().max(150).nullable().optional(),
+  drinkFrom: z.string().date().nullable().optional(),
+  drinkBy: z.string().date().nullable().optional(),
+});
+export type UpdateWineInput = z.infer<typeof UpdateWineSchema>;
+
+export const UpdatePurchaseSchema = z.object({
+  purchaseDate: z.string().date(),
+  pricePerBottle: z.number().nonnegative(),
+  quantityBought: z.number().int().min(1).max(500),
+  purchaseLocation: z.string().max(200).nullable().optional(),
+  notes: z.string().max(500).nullable().optional(),
+});
+export type UpdatePurchaseInput = z.infer<typeof UpdatePurchaseSchema>;
 
 export const UpsertReviewSchema = z.object({
   wineId: z.string().uuid(),

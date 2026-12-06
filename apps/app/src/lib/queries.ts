@@ -16,9 +16,13 @@ import type {
   ReviewSummary,
   StorageUnitListResponse,
   StorageUnitSummary,
+  PurchaseSummary,
   StorageUnitUpdateResponse,
+  UpdatePurchaseInput,
   UpdateStorageUnitInput,
+  UpdateWineInput,
   UpsertReviewInput,
+  WineListItem,
   WineDetailResponse,
   WineListResponse,
 } from "@wine-stewart/shared";
@@ -236,6 +240,42 @@ export function useClearInventoryData() {
         body: { confirm },
         token,
       }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useUpdateWine(wineId: string | null) {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UpdateWineInput) =>
+      apiRequest<WineListItem>(apiBaseUrl, `/inventories/${inventoryId}/wines/${wineId}`, {
+        method: "PATCH",
+        body: input,
+        token,
+      }),
+    onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useUpdatePurchase(wineId: string | null) {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      purchaseId,
+      input,
+    }: {
+      purchaseId: string;
+      input: UpdatePurchaseInput;
+    }) =>
+      apiRequest<PurchaseSummary>(
+        apiBaseUrl,
+        `/inventories/${inventoryId}/wines/${wineId}/purchases/${purchaseId}`,
+        { method: "PATCH", body: input, token }
+      ),
     onSuccess: () => invalidateCellar(queryClient, inventoryId),
   });
 }

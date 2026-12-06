@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import type { CreateInviteInput, CreateInviteResponse, InviteRole } from "@wine-stewart/shared";
 import { errorMessage } from "../lib/api-client";
+import { copyText } from "../lib/clipboard";
 import { useAuth } from "../lib/auth-context";
 import { formatDate } from "../lib/format";
 import { useCreateInvite } from "../lib/queries";
@@ -17,6 +18,7 @@ export function InvitePanel() {
   const [accountOnly, setAccountOnly] = useState(false);
   const [result, setResult] = useState<CreateInviteResponse | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const createInvite = useCreateInvite();
 
   if (!canInvite) {
@@ -36,6 +38,7 @@ export function InvitePanel() {
   const submit = () => {
     setResult(null);
     setCopied(false);
+    setCopyError(null);
     const payload: CreateInviteInput = accountOnly
       ? { email: address, expiresInDays: 7 }
       : {
@@ -56,15 +59,11 @@ export function InvitePanel() {
   };
 
   const copyLink = async (path: string) => {
-    const url = shareUrl(path);
-    try {
-      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-      }
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    const ok = await copyText(shareUrl(path));
+    setCopied(ok);
+    setCopyError(
+      ok ? null : "Your browser blocked the clipboard — select the link above and copy it manually."
+    );
   };
 
   return (
@@ -128,16 +127,18 @@ export function InvitePanel() {
           </Row>
 
           <Text style={styles.tokenLabel}>Share this link</Text>
-          <Text selectable style={styles.token}>
+          <Text testID="invite-link" selectable style={styles.token}>
             {shareUrl(result.invite.path)}
           </Text>
           <Row gap={theme.space.sm}>
             <Button
               label={copied ? "Copied" : "Copy link"}
               variant="ghost"
+              testID="copy-invite-link"
               onPress={() => copyLink(result.invite.path)}
             />
           </Row>
+          {copyError ? <Banner message={copyError} /> : null}
 
           <Muted>
             {result.invite.email

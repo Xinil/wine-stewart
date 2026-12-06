@@ -141,6 +141,7 @@ export function Button({
   disabled = false,
   loading = false,
   style,
+  testID,
 }: {
   label: string;
   onPress: () => void;
@@ -148,11 +149,13 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }) {
   const inactive = disabled || loading;
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive }}
       disabled={inactive}

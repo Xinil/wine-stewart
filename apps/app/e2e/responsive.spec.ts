@@ -158,6 +158,35 @@ async function expectBrandMark(page: Page, size: number) {
   expect(info.src).toContain("brand/logo");
 }
 
+
+async function expectInviteLinkCopied(context: BrowserContext, page: Page) {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openSeededSession(context, page);
+  await page.goto("/settings");
+  await expect(page.getByText("Members & invites", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Create invite" }).click();
+  const link = page.getByTestId("invite-link");
+  await expect(link).toBeVisible();
+  const expected = ((await link.textContent()) ?? "").trim();
+  expect(expected).toMatch(/\/register\?invite=/);
+
+  const clipboardApi = await page.evaluate(
+    () => Boolean(window.isSecureContext && navigator.clipboard)
+  );
+
+  await page.getByTestId("copy-invite-link").click();
+  await expect(page.getByTestId("copy-invite-link")).toHaveText("Copied");
+  // No error banner: the fallback path must not report a failure it did not have.
+  await expect(page.getByText(/blocked the clipboard/)).toHaveCount(0);
+
+  if (clipboardApi) {
+    // The clipboard must contain the link, not just the button claiming success.
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toBe(expected);
+  }
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -206,6 +235,10 @@ test.describe("desktop", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test("copies the invite link to the clipboard", async ({ context, page }) => {
+    await expectInviteLinkCopied(context, page);
+  });
+
   test("creates a shareable invite link", async ({ page }) => {
     await openSeededSession(page.context(), page);
     await page.goto("/settings");
@@ -213,6 +246,64 @@ test.describe("desktop", () => {
 
     await page.getByRole("button", { name: "Create invite" }).click();
     await expect(page.getByText(/\/register\?invite=/).first()).toBeVisible();
+  });
+
+  test("copies the invite link without the Clipboard API (plain http)", async ({ context, page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+      const original = document.execCommand.bind(document);
+      (window as unknown as { __copied: string[] }).__copied = [];
+      document.execCommand = (command: string) => {
+        if (command === "copy") {
+          const active = document.activeElement as HTMLTextAreaElement | null;
+          (window as unknown as { __copied: string[] }).__copied.push(active?.value ?? "");
+          return true;
+        }
+        return original(command);
+      };
+    });
+
+    await openSeededSession(context, page);
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Create invite" }).click();
+    await expect(page.getByTestId("invite-link")).toBeVisible();
+
+    await page.getByTestId("copy-invite-link").click();
+    await expect(page.getByTestId("copy-invite-link")).toHaveText("Copied");
+
+    const copied = await page.evaluate(
+      () => (window as unknown as { __copied: string[] }).__copied[0] ?? ""
+    );
+    expect(copied).toMatch(/\/register\?invite=/);
+  });
+
+  test("requires the password confirmation to match", async ({ page, request }) => {
+    // This instance is invite-only, so supply a real token or the submit button stays disabled.
+    const invite = await request.post(`${seed.apiBase}/invites`, {
+      headers: { Authorization: `Bearer ${seed.token}` },
+      data: { inventoryId: seed.inventoryId, role: "viewer" },
+    });
+    const inviteToken = ((await invite.json()) as { invite: { token: string } }).invite.token;
+
+    await page.goto("/register");
+    await page.getByPlaceholder("How your reviews will be signed").fill("Confirm Tester");
+    await page.getByPlaceholder(/example\.com/).fill("confirm@example.com");
+    await page.getByPlaceholder("At least 8 characters").fill("password-one");
+    await page.getByPlaceholder("Type it again").fill("password-two");
+    await page.getByPlaceholder("Paste the token from your invite").fill(inviteToken);
+
+    await expect(page.getByText("Passwords do not match.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create account" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await page.getByPlaceholder("Type it again").fill("password-one");
+    await expect(page.getByText("Passwords do not match.", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Create account" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
   });
 
   test("shows consumed events in the activity filter", async ({ page }) => {
@@ -242,6 +333,10 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("copies the invite link to the clipboard", async ({ context, page }) => {
+    await expectInviteLinkCopied(context, page);
+  });
 
   test("creates a shareable invite link", async ({ page }) => {
     await openSeededSession(page.context(), page);

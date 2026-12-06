@@ -17,6 +17,7 @@ export default function RegisterScreen() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [inviteToken, setInviteToken] = useState(typeof params.invite === "string" ? params.invite : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,10 +42,12 @@ export default function RegisterScreen() {
     }
   };
 
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
   const canSubmit =
     displayName.trim().length > 0 &&
     email.trim().length > 0 &&
     password.length >= 8 &&
+    passwordsMatch &&
     (!inviteRequired || inviteToken.trim().length > 0);
 
   return (
@@ -85,8 +88,24 @@ export default function RegisterScreen() {
           onChangeText={setPassword}
           secureTextEntry
           autoCapitalize="none"
+          autoComplete="new-password"
           placeholder="At least 8 characters"
           hint={password.length > 0 && password.length < 8 ? "Use at least 8 characters." : undefined}
+          returnKeyType="next"
+        />
+        <TextField
+          label="Confirm password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+          placeholder="Type it again"
+          hint={
+            confirmPassword.length > 0 && password !== confirmPassword
+              ? "Passwords do not match."
+              : undefined
+          }
           returnKeyType="go"
           submitBehavior="blurAndSubmit"
           onSubmitEditing={() => {

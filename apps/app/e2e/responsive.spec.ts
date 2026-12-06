@@ -90,6 +90,28 @@ async function openSeededSession(context: BrowserContext, page: Page) {
   await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
 }
 
+
+async function expectScrollableSheet(page: Page, viewportHeight: number) {
+  const scroll = page.getByTestId("wine-modal-scroll");
+  const metrics = await scroll.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  }));
+  // The sheet holds more content than fits: it must actually scroll, not clip.
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+  await scroll.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.waitForTimeout(150);
+
+  const lastCard = page.getByText("Shared member ratings").first();
+  const box = await lastCard.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeLessThan(viewportHeight);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight + 1);
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -123,6 +145,8 @@ test.describe("desktop", () => {
     expect(box!.width).toBeGreaterThanOrEqual(540);
     expect(box!.width).toBeLessThanOrEqual(580);
     expect(box!.x).toBeGreaterThanOrEqual(1440 - 600);
+
+    await expectScrollableSheet(page, 900);
 
     const overlay = await page.getByTestId("wine-modal-overlay").boundingBox();
     expect(overlay!.width).toBeGreaterThanOrEqual(1435);
@@ -163,6 +187,8 @@ test.describe("mobile", () => {
     expect(box!.width).toBeLessThanOrEqual(392);
     expect(box!.height).toBeGreaterThanOrEqual(840);
     expect(box!.x).toBeLessThanOrEqual(1);
+
+    await expectScrollableSheet(page, 844);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth

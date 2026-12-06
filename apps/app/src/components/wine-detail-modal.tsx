@@ -124,7 +124,14 @@ export function WineDetailModal({
           },
         ]}
       >
-        <View testID="wine-modal-panel" style={[styles.panel, drawer ? styles.panelDesktop : styles.panelMobile]}>
+        <View
+          testID="wine-modal-panel"
+          style={[
+            styles.panel,
+            drawer ? styles.panelDesktop : styles.panelMobile,
+            { height: windowHeight },
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>
@@ -145,6 +152,7 @@ export function WineDetailModal({
           </View>
 
           <ScrollView
+            testID="wine-modal-scroll"
             style={styles.panelScroll}
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"

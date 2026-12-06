@@ -12,7 +12,6 @@ import {
 import type {
   BottleSummary,
   PurchaseSummary,
-  RemovalReason,
   ReviewSummary,
   UpdateWineInput,
   WineColor,
@@ -35,6 +34,12 @@ import { theme } from "../theme";
 import { CountryField } from "./country-field";
 import { DateField } from "./date-field";
 import {
+  ConsumeDetails,
+  consumePayload,
+  createConsumeDraft,
+  type ConsumeDraft,
+} from "./consume-details";
+import {
   Badge,
   Banner,
   Body,
@@ -56,23 +61,6 @@ const COLOR_OPTIONS: { value: WineColor; label: string }[] = [
   { value: "dessert_fortified", label: "Dessert" },
   { value: "orange", label: "Orange" },
 ];
-
-const REASONS: RemovalReason[] = ["drank", "gifted", "flawed", "other"];
-
-const pad = (value: number) => String(value).padStart(2, "0");
-
-/** "2026-12-05 20:15" in the browser's own timezone. */
-function nowLocal(): string {
-  const date = new Date();
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-    date.getHours()
-  )}:${pad(date.getMinutes())}`;
-}
-
-function toIsoLocal(value: string): string {
-  const trimmed = value.trim().replace(" ", "T");
-  return trimmed.length === 16 ? `${trimmed}:00` : trimmed;
-}
 
 export function WineDetailModal({
   wineId,
@@ -337,10 +325,7 @@ function ConsumePanel({
 }) {
   const consume = useConsumeBottle();
   const [bottleId, setBottleId] = useState(bottles[0]?.id ?? "");
-  const [reason, setReason] = useState<RemovalReason>("drank");
-  const [rating, setRating] = useState<number | null>(null);
-  const [notes, setNotes] = useState("");
-  const [when, setWhen] = useState(nowLocal());
+  const [draft, setDraft] = useState<ConsumeDraft>(createConsumeDraft);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -348,29 +333,18 @@ function ConsumePanel({
     setError(null);
     setSaved(null);
     consume.mutate(
-      {
-        bottleId,
-        removalReason: reason,
-        ...(notes.trim() ? { occasionNote: notes.trim() } : {}),
-        consumedAt: toIsoLocal(when),
-        ...(rating
-          ? { review: { rating, description: notes.trim() } }
-          : {}),
-      },
+      { bottleId, ...consumePayload(draft) },
       {
         onSuccess: (result) => {
           const message =
-            `Logged ${wineLabel(wine.producer, wine.name)} as ${reason}` +
+            `Logged ${wineLabel(wine.producer, wine.name)} as ${draft.reason}` +
             (result.bottle.consumedAt
               ? ` on ${new Date(result.bottle.consumedAt).toLocaleString()}`
               : "") +
             ".";
           setSaved(message);
           onLogged(message);
-          setRating(null);
-          setNotes("");
-          setReason("drank");
-          setWhen(nowLocal());
+          setDraft(createConsumeDraft());
         },
         onError: (err) => setError(errorMessage(err)),
       }
@@ -395,47 +369,10 @@ function ConsumePanel({
         </>
       ) : null}
 
-      <SectionTitle>How was it?</SectionTitle>
-      <Row gap={6}>
-        {REASONS.map((entry) => (
-          <Chip
-            key={entry}
-            label={entry.charAt(0).toUpperCase() + entry.slice(1)}
-            selected={reason === entry}
-            onPress={() => setReason(entry)}
-          />
-        ))}
-      </Row>
-
-      <SectionTitle>Rating (optional)</SectionTitle>
-      <Row gap={4}>
-        {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
-          <Chip
-            key={value}
-            label={String(value)}
-            selected={rating === value}
-            onPress={() => setRating(rating === value ? null : value)}
-          />
-        ))}
-      </Row>
-
-      <TextField
-        label="Notes"
-        value={notes}
-        onChangeText={setNotes}
-        placeholder="What stood out?"
-        multiline
-        style={styles.notes}
+      <ConsumeDetails
+        draft={draft}
+        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       />
-
-      <DateField
-        label="When"
-        value={when}
-        onChange={setWhen}
-        withTime
-        hint="Defaults to now — set it if you opened the bottle earlier."
-      />
-      <Button label="Use now" variant="ghost" onPress={() => setWhen(nowLocal())} />
 
       {error ? <Banner message={error} /> : null}
       {saved ? <Banner message={saved} tone="info" /> : null}

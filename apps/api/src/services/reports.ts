@@ -15,7 +15,11 @@ function csvValue(value: unknown): string {
   return text;
 }
 
-async function recentActivity(inventoryId: string, limit = 15): Promise<ActivityItem[]> {
+/**
+ * Activity is merged per type before limiting: a cellar that imported 200 bottles would otherwise
+ * push every older consume/review event out of a global top-15, leaving the feed filters empty.
+ */
+async function recentActivity(inventoryId: string, perTypeLimit = 15): Promise<ActivityItem[]> {
   const addedRows = await db
     .select({
       at: bottles.addedAt,
@@ -30,7 +34,7 @@ async function recentActivity(inventoryId: string, limit = 15): Promise<Activity
     .leftJoin(storageSlots, eq(storageSlots.id, bottles.slotId))
     .where(eq(bottles.inventoryId, inventoryId))
     .orderBy(desc(bottles.addedAt))
-    .limit(limit);
+    .limit(perTypeLimit);
 
   const consumedRows = await db
     .select({
@@ -48,7 +52,7 @@ async function recentActivity(inventoryId: string, limit = 15): Promise<Activity
     .leftJoin(users, eq(users.id, bottles.consumedByUserId))
     .where(and(eq(bottles.inventoryId, inventoryId), eq(bottles.status, "consumed")))
     .orderBy(desc(bottles.consumedAt))
-    .limit(limit);
+    .limit(perTypeLimit);
 
   const reviewRows = await db
     .select({
@@ -66,7 +70,7 @@ async function recentActivity(inventoryId: string, limit = 15): Promise<Activity
     .innerJoin(users, eq(users.id, reviews.userId))
     .where(eq(reviews.inventoryId, inventoryId))
     .orderBy(desc(reviews.createdAt))
-    .limit(limit);
+    .limit(perTypeLimit);
 
   const items: ActivityItem[] = [
     ...addedRows.map((row) => ({
@@ -104,9 +108,8 @@ async function recentActivity(inventoryId: string, limit = 15): Promise<Activity
     })),
   ];
 
-  return items
-    .sort((left, right) => (left.at < right.at ? 1 : left.at > right.at ? -1 : 0))
-    .slice(0, limit);
+  // Newest first across all types; the client trims per filter.
+  return items.sort((left, right) => (left.at < right.at ? 1 : left.at > right.at ? -1 : 0));
 }
 
 export async function getInventorySummary(

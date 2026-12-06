@@ -57,7 +57,10 @@ export default function HomeScreen() {
     activeMembership?.role === "owner" || activeMembership?.role === "editor";
 
   const activity = useMemo(
-    () => (summary.data?.recentActivity ?? []).filter((item) => matchesActivityFilter(item, activityFilter)),
+    () =>
+      (summary.data?.recentActivity ?? [])
+        .filter((item) => matchesActivityFilter(item, activityFilter))
+        .slice(0, 15),
     [summary.data?.recentActivity, activityFilter]
   );
 

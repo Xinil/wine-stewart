@@ -282,3 +282,40 @@ describe("GET /api/inventories/:inventoryId/export.csv", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("activity feed", () => {
+  it("keeps consumed events when many bottles were added afterwards", async () => {
+    const admin = await bootstrapWithInventory();
+    await createUnit(admin.token, admin.inventoryId, {
+      name: "Cellar",
+      unitType: "grid",
+      gridColumns: [{ columnLabel: "A", rowCount: 5 }],
+    });
+
+    // A busy cellar: 20 bottle additions are newer than the consume below.
+    const bulk = await addBottles(admin.token, admin.inventoryId, {
+      newWine: winePayload({ name: "Bulk Red" }),
+      pricePerBottle: 10,
+      quantityBought: 20,
+      slotDisplayCodes: [],
+    });
+    expect(bulk.status).toBe(201);
+
+    const bottleId = bulk.body.bottles[0].id;
+    const consumed = await consumeBottle(admin.token, admin.inventoryId, {
+      bottleId,
+      removalReason: "gifted",
+      consumedAt: "2026-01-05T19:00:00",
+      review: { rating: 6, description: "Backdated bottle" },
+    });
+    expect(consumed.status).toBe(200);
+
+    const summary = await getSummary(admin.token, admin.inventoryId);
+    const entries = summary.body.recentActivity as { type: string; detail: string | null }[];
+
+    // Both actions from that consume must survive the global truncation.
+    expect(entries.some((entry) => entry.type === "bottle_consumed")).toBe(true);
+    expect(entries.some((entry) => entry.type === "review")).toBe(true);
+    expect(entries.find((entry) => entry.type === "bottle_consumed")?.detail).toBe("gifted");
+  });
+});

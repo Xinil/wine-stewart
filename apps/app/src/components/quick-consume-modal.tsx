@@ -8,10 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import type {
-  ConsumeCandidate,
-  RemovalReason,
-} from "@wine-stewart/shared";
+import type { ConsumeCandidate } from "@wine-stewart/shared";
 import { ApiClientError, errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 import { formatDate, wineLabel } from "../lib/format";
@@ -19,13 +16,12 @@ import { useConsumeBottle, useStorageUnits, useWines } from "../lib/queries";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { Badge, Banner, Body, Button, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
-
-const REASONS: { value: RemovalReason; label: string }[] = [
-  { value: "drank", label: "Drank" },
-  { value: "gifted", label: "Gifted" },
-  { value: "flawed", label: "Flawed" },
-  { value: "other", label: "Other" },
-];
+import {
+  ConsumeDetails,
+  consumePayload,
+  createConsumeDraft,
+  type ConsumeDraft,
+} from "./consume-details";
 
 function candidatesFrom(details: unknown): ConsumeCandidate[] {
   if (!details || typeof details !== "object") return [];
@@ -56,9 +52,7 @@ export function QuickConsumeModal({
   const [code, setCode] = useState("");
   const [bottleId, setBottleId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<ConsumeCandidate[]>([]);
-  const [reason, setReason] = useState<RemovalReason>("drank");
-  const [rating, setRating] = useState(0);
-  const [notes, setNotes] = useState("");
+  const [draft, setDraft] = useState<ConsumeDraft>(createConsumeDraft);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -67,9 +61,7 @@ export function QuickConsumeModal({
     setCode("");
     setBottleId(null);
     setCandidates([]);
-    setReason("drank");
-    setRating(0);
-    setNotes("");
+    setDraft(createConsumeDraft());
     setError(null);
     setSuccess(null);
   }, [visible]);
@@ -104,12 +96,7 @@ export function QuickConsumeModal({
     consume.mutate(
       {
         ...(chosenBottle ? { bottleId: chosenBottle } : { slotDisplayCode: code.trim() }),
-        removalReason: reason,
-        ...(rating >= 1
-          ? { review: { rating, description: notes.trim() } }
-          : notes.trim()
-            ? { occasionNote: notes.trim() }
-            : {}),
+        ...consumePayload(draft),
       },
       {
         onSuccess: () => {
@@ -118,8 +105,7 @@ export function QuickConsumeModal({
           setCode("");
           setBottleId(null);
           setCandidates([]);
-          setRating(0);
-          setNotes("");
+          setDraft(createConsumeDraft());
         },
         onError: (err) => {
           if (err instanceof ApiClientError && err.code === "AMBIGUOUS_SLOT") {
@@ -244,41 +230,9 @@ export function QuickConsumeModal({
               </View>
             ) : null}
 
-            <View style={styles.group}>
-              <SectionTitle>Reason</SectionTitle>
-              <Row gap={6}>
-                {REASONS.map((option) => (
-                  <Chip
-                    key={option.value}
-                    label={option.label}
-                    selected={reason === option.value}
-                    onPress={() => setReason(option.value)}
-                  />
-                ))}
-              </Row>
-            </View>
-
-            <View style={styles.group}>
-              <SectionTitle>Rating (optional)</SectionTitle>
-              <Row gap={6}>
-                <Chip label="No rating" selected={rating === 0} onPress={() => setRating(0)} />
-                {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
-                  <Chip
-                    key={value}
-                    label={String(value)}
-                    selected={rating === value}
-                    onPress={() => setRating(value)}
-                  />
-                ))}
-              </Row>
-            </View>
-
-            <TextField
-              label="Tasting notes (optional)"
-              value={notes}
-              onChangeText={setNotes}
-              placeholder="What stood out?"
-              multiline
+            <ConsumeDetails
+              draft={draft}
+              onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
             />
 
             {error ? <Banner message={error} /> : null}

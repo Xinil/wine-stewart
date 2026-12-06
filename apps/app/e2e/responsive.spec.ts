@@ -75,6 +75,36 @@ async function seedCellar(request: APIRequestContext, baseURL: string): Promise<
     },
   });
   expect(added.ok(), "seed wine").toBeTruthy();
+  const addedBody = (await added.json()) as {
+    bottles: { id: string }[];
+  };
+
+  // Crowd the feed with newer additions, then log a backdated consume: the Consumed filter must
+  // still surface it (this is the bug regression guard).
+  await request.post(`${baseURL}/api/inventories/${inventoryId}/bottles/add`, {
+    headers: auth,
+    data: {
+      newWine: {
+        producer: "E2E Producer",
+        name: `Bulk ${run}`,
+        vintage: 2021,
+        color: "red",
+        varietal: "Merlot",
+      },
+      pricePerBottle: 9,
+      quantityBought: 20,
+      slotDisplayCodes: [],
+    },
+  });
+  await request.post(`${baseURL}/api/inventories/${inventoryId}/bottles/consume`, {
+    headers: auth,
+    data: {
+      bottleId: addedBody.bottles[0]?.id,
+      removalReason: "drank",
+      consumedAt: "2026-01-05T19:00:00",
+      review: { rating: 7, description: "Backdated for the feed test" },
+    },
+  });
 
   return { token: token as string, inventoryId: inventoryId as string, wineName, apiBase: `${baseURL}/api` };
 }
@@ -157,6 +187,19 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("shows consumed events in the activity filter", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/home");
+    await expect(page.getByText("Recent activity", { exact: true })).toBeVisible();
+
+    await page
+      .locator('[role="button"]')
+      .filter({ hasText: /^Consumed$/ })
+      .last()
+      .click();
+    await expect(page.getByText(/Consumed by E2E Runner/, { exact: false }).first()).toBeVisible();
   });
 
   test("keeps the add-wine sheet inside the viewport", async ({ page }) => {

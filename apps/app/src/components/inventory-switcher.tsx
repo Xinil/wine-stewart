@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../lib/auth-context";
+import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { ModalCard, Muted, RoleBadge } from "./ui";
 
 export function InventorySwitcher() {
   const { memberships, activeMembership, selectInventory } = useAuth();
+  const isDesktop = useIsDesktop();
   const [open, setOpen] = useState(false);
 
   if (!activeMembership) {
@@ -27,13 +29,13 @@ export function InventorySwitcher() {
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.trigger, pressed ? styles.triggerPressed : null]}
       >
-        <View style={styles.triggerText}>
+        <View style={[styles.triggerText, !isDesktop ? styles.triggerTextMobile : null]}>
           <Text style={styles.caption}>Cellar</Text>
           <Text style={styles.name} numberOfLines={1}>
             {activeMembership.inventoryName}
           </Text>
         </View>
-        <RoleBadge role={activeMembership.role} />
+        {isDesktop ? <RoleBadge role={activeMembership.role} /> : null}
         <Text style={styles.chevron}>▾</Text>
       </Pressable>
 
@@ -86,9 +88,12 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 10,
     maxWidth: 340,
+    flexShrink: 1,
+    minWidth: 0,
   },
   triggerPressed: { opacity: 0.8 },
-  triggerText: { maxWidth: 190 },
+  triggerText: { maxWidth: 190, flexShrink: 1, minWidth: 0 },
+  triggerTextMobile: { maxWidth: 132 },
   caption: {
     color: theme.colors.muted,
     fontSize: 10,

@@ -1,5 +1,13 @@
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { COUNTRIES } from "@wine-stewart/shared";
 import { Chip, Muted, Row, TextField } from "./ui";
 import { theme } from "../theme";
@@ -17,6 +25,7 @@ export function CountryField({
   hint?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [filter, setFilter] = useState("");
 
   const options = useMemo(() => {
@@ -49,7 +58,7 @@ export function CountryField({
       </Text>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
           <View style={styles.card}>
             <Row style={styles.header}>
               <Text style={styles.title}>Choose a country</Text>

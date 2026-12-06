@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type {
   ConsumeCandidate,
   RemovalReason,
@@ -39,6 +47,7 @@ export function QuickConsumeModal({
   onClose: () => void;
 }) {
   const isDesktop = useIsDesktop();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { activeMembership } = useAuth();
   const winesQuery = useWines();
   const unitsQuery = useStorageUnits();
@@ -125,7 +134,7 @@ export function QuickConsumeModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
         <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
           <View style={styles.header}>
             <View style={styles.headerText}>

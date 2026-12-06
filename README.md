@@ -147,6 +147,22 @@ pnpm typecheck
 
 `pnpm typecheck` covers `src/` and `tests/` via `apps/api/tsconfig.test.json`.
 
+### Desktop + mobile e2e (Playwright)
+
+`pnpm test:e2e` drives the real web bundle in Chromium at 1440×900 and 390×844. It seeds a cellar
+through the API, then asserts the desktop rail / mobile bottom bar and the wine-detail drawer
+geometry, plus that nothing overflows horizontally. Run it against a served build:
+
+```bash
+pnpm build:web
+pnpm exec playwright install chromium    # once
+E2E_BASE_URL=http://127.0.0.1:4000 pnpm test:e2e
+```
+
+Point `E2E_BASE_URL` at a database that is either empty (the suite registers `e2e@example.com`) or
+already has that account; set `E2E_EMAIL` / `E2E_PASSWORD` to reuse a different one. Every UI change
+is expected to pass both viewports before it ships.
+
 ## License
 
 Wine Stewart — Copyright (C) 2026 Garrett Gyssler

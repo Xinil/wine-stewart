@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type {
   BottleSummary,
   PurchaseSummary,
@@ -73,6 +82,8 @@ export function WineDetailModal({
   onClose: () => void;
 }) {
   const isDesktop = useIsDesktop();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const drawer = isDesktop && windowWidth >= 768;
   const { activeMembership } = useAuth();
   const canManage = activeMembership?.role === "owner" || activeMembership?.role === "editor";
   const detail = useWineDetail(wineId);
@@ -101,8 +112,19 @@ export function WineDetailModal({
 
   return (
     <Modal visible={Boolean(wineId)} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.overlay, isDesktop ? styles.overlayDesktop : null]}>
-        <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
+      <View
+        testID="wine-modal-overlay"
+        style={[
+          styles.overlay,
+          {
+            width: windowWidth,
+            height: windowHeight,
+            flexDirection: drawer ? "row" : "column",
+            justifyContent: drawer ? "flex-end" : "flex-start",
+          },
+        ]}
+      >
+        <View testID="wine-modal-panel" style={[styles.panel, drawer ? styles.panelDesktop : styles.panelMobile]}>
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>
@@ -122,7 +144,11 @@ export function WineDetailModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.panelScroll}
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+          >
             {detail.isLoading ? <ActivityIndicator color={theme.colors.accent} /> : null}
             {detail.isError ? <Banner message={errorMessage(detail.error)} /> : null}
             {notice ? <Banner message={notice} tone="info" /> : null}
@@ -749,16 +775,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.overlay,
   },
-  overlayDesktop: { alignItems: "flex-end" },
   panel: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexDirection: "column",
     backgroundColor: theme.colors.background,
     borderColor: theme.colors.border,
   },
+  panelScroll: { flex: 1 },
   panelDesktop: {
-    flex: 0,
     width: 560,
-    height: "100%",
     borderLeftWidth: 1,
   },
   panelMobile: { width: "100%" },
@@ -781,6 +807,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: theme.space.sm,
   },
   listRow: {

@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { DEFAULT_COUNTRY } from "@wine-stewart/shared";
 import type {
@@ -34,6 +42,7 @@ type Mode = "existing" | "new";
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isDesktop = useIsDesktop();
   const router = useRouter();
   const { activeMembership } = useAuth();
@@ -229,8 +238,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
+      <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
+        <View testID="quick-add-panel" style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>{activeMembership?.inventoryName ?? "Cellar"}</SectionTitle>

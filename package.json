@@ -17,7 +17,8 @@
     "test:watch": "pnpm --filter @wine-stewart/api test:watch",
     "build:web": "pnpm --filter @wine-stewart/shared build && pnpm --filter @wine-stewart/app build:web",
     "docker:build": "docker build -t wine-stewart:local .",
-    "docker:up": "docker compose up -d --build app"
+    "docker:up": "docker compose up -d --build app",
+    "test:e2e": "pnpm --filter @wine-stewart/app test:e2e"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

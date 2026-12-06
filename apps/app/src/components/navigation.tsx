@@ -33,7 +33,7 @@ export function SideRail() {
   const { user, activeMembership } = useAuth();
 
   return (
-    <View style={styles.rail}>
+    <View testID="side-rail" style={styles.rail}>
       <View style={styles.railBrand}>
         <Brand />
         <Text style={styles.railTagline}>Cellar journal</Text>
@@ -83,7 +83,7 @@ export function BottomBar() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View testID="bottom-bar" style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {NAV_ITEMS.map((item) => {
         const active = isActive(pathname, item.href);
         return (

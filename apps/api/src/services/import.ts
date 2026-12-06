@@ -7,7 +7,7 @@ import type {
   WineColor,
 } from "@wine-stewart/shared";
 import { db } from "../db/index.js";
-import { bottles, purchases, storageSlots, wines } from "../db/schema.js";
+import { bottles, purchases, storageSlots, storageUnits, wines } from "../db/schema.js";
 import { ApiError } from "../http/errors.js";
 
 /** Header aliases so exports from other cellar spreadsheets still line up. */
@@ -235,38 +235,55 @@ const slotKey = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase
 // Matching ignores spacing/case so sheet typos like "FRIDGEON 3" still find "Fridge on 3".
 const slotMatchKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+type LocationTarget = { unit: string; kind: "shelf" | "bottom"; value: number | null };
+
+const normalizeUnit = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s+on$/, "")
+    .trim();
+
 /**
- * Exports describe fridge positions loosely ("Fridge on 3", "Fridgeon bottom", "FRIDGEON 5")
- * while the cellar names them "Fridge - Shelf 3" / "Fridge - Bottom". Both collapse to one key
- * so the importer can place the bottle on the right shelf.
+ * Spreadsheets describe fridge positions in every shape: "Fridge on 3", "Fridgeon 3",
+ * "FRIDGE - 3", "Fridge - Shelf 3", "Fridge - bottom". All of them parse to the same
+ * (unit, shelf|bottom, number) target so they can be matched against a unit's real shelves.
  */
-function locationAlias(value: string): string | null {
+function parseLocation(value: string): LocationTarget | null {
   const text = value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (!text) return null;
 
-  // "Fridge on Shelf 1" leaves a dangling "on" in the unit capture.
-  const cleanUnit = (value: string | undefined) =>
-    (value ?? "").trim().replace(/\s*on$/i, "").trim();
+  // "fridgeon 3" / "fridgeon bottom": the "on" is glued to the unit name. Check before the
+  // general rule, which would otherwise read the unit as "fridgeon".
+  const glued = text.match(/^(.+?)on\s+(bottom|\d{1,3})$/);
+  // "fridge on 3", "fridge - shelf 3", "fridge - 3", "fridge bottom"
+  const withTarget = text.match(/^(.+?)\s+(?:shelf\s+|on\s+)?(bottom|\d{1,3})$/);
+  const target = glued ?? withTarget;
 
-  const shelf = text.match(/^(.+?)\s*-?\s*shelf\s*(\d{1,3})$/);
-  if (shelf) return `${cleanUnit(shelf[1])}|shelf|${shelf[2]}`;
-
-  // "Fridge on 3" and "Fridgeon 3" both mean shelf 3; group 1 keeps the unit only.
-  const onMatch = text.match(/^(.+?)\s*on\s+(bottom|\d{1,3})$/);
-  if (onMatch) {
-    const unit = cleanUnit(onMatch[1]);
-    const target = onMatch[2] as string;
-    return target === "bottom" ? `${unit}|bottom` : `${unit}|shelf|${target}`;
+  if (target) {
+    const unit = normalizeUnit(target[1] ?? "");
+    const raw = target[2] as string;
+    return raw === "bottom"
+      ? { unit, kind: "bottom", value: null }
+      : { unit, kind: "shelf", value: Number.parseInt(raw, 10) };
   }
 
-  const bottom = text.match(/^(.+?)\s*-?\s*bottom$/);
-  if (bottom) return `${cleanUnit(bottom[1])}|bottom`;
-
+  if (text === "bottom") return { unit: "", kind: "bottom", value: null };
+  const shelfOnly = text.match(/^(?:shelf\s+)?(\d{1,3})$/);
+  if (shelfOnly) {
+    return { unit: "", kind: "shelf", value: Number.parseInt(shelfOnly[1] as string, 10) };
+  }
   return null;
 }
+
+const locationKey = (target: LocationTarget) =>
+  `${target.unit}|${target.kind}|${target.value ?? ""}`;
 
 function isBlankRow(row: Record<string, string | null>): boolean {
   return Object.values(row).every((value) => (value ?? "").toString().trim() === "");
@@ -385,18 +402,109 @@ export async function importWines(
     const slotRows = await tx
       .select({
         id: storageSlots.id,
+        storageUnitId: storageSlots.storageUnitId,
         displayCode: storageSlots.displayCode,
+        coordPrimary: storageSlots.coordPrimary,
         capacity: storageSlots.capacity,
       })
       .from(storageSlots)
       .where(eq(storageSlots.inventoryId, inventoryId))
       .for("update");
-    const slotLookup = new Map<string, (typeof slotRows)[number]>();
+
+    const unitRows = await tx
+      .select({
+        id: storageUnits.id,
+        name: storageUnits.name,
+        shortPrefix: storageUnits.shortPrefix,
+      })
+      .from(storageUnits)
+      .where(eq(storageUnits.inventoryId, inventoryId));
+    const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
+
+    type SlotRow = (typeof slotRows)[number];
+    const slotById = new Map<string, SlotRow>();
+    const codeLookup = new Map<string, SlotRow>();
+    const aliasLookup = new Map<string, SlotRow>();
+    const targetBuckets = new Map<string, SlotRow[]>();
+    const unitBuckets = new Map<string, SlotRow[]>();
+    const slotTargets = new Map<string, LocationTarget>();
+    const unitKeys = new Set<string>();
+
+    const registerAlias = (slot: SlotRow, unitName: string, target: LocationTarget) => {
+      const unit = normalizeUnit(unitName);
+      if (!unit) return;
+      unitKeys.add(unit);
+      const key = `${unit}|${target.kind}|${target.value ?? ""}`;
+      if (!aliasLookup.has(key)) aliasLookup.set(key, slot);
+      const targetKey = `${target.kind}|${target.value ?? ""}`;
+      const bucket = targetBuckets.get(targetKey) ?? [];
+      if (!bucket.some((entry) => entry.id === slot.id)) bucket.push(slot);
+      targetBuckets.set(targetKey, bucket);
+
+      // Sibling positions of the same shelf inside this unit (Bottom-P1, Bottom-P2, ...).
+      const unitKey = `${slot.storageUnitId}|${targetKey}`;
+      const unitBucket = unitBuckets.get(unitKey) ?? [];
+      if (!unitBucket.some((entry) => entry.id === slot.id)) unitBucket.push(slot);
+      unitBuckets.set(unitKey, unitBucket);
+    };
+
     for (const slot of slotRows) {
-      slotLookup.set(`code:${slotMatchKey(slot.displayCode)}`, slot);
-      const alias = locationAlias(slot.displayCode);
-      if (alias) slotLookup.set(`alias:${alias}`, slot);
+      slotById.set(slot.id, slot);
+      codeLookup.set(slotMatchKey(slot.displayCode), slot);
+
+      // Shelf labels are the most reliable source: unit "Fridge" + shelf "Shelf 3" or "Bottom".
+      const label = slot.coordPrimary ?? slot.displayCode;
+      const labelTarget: LocationTarget | null = /bottom/i.test(label)
+        ? { unit: "", kind: "bottom", value: null }
+        : (() => {
+            const digits = label.match(/(\d{1,3})/);
+            return digits
+              ? { unit: "", kind: "shelf" as const, value: Number.parseInt(digits[1] as string, 10) }
+              : null;
+          })();
+
+      const unit = unitById.get(slot.storageUnitId);
+      if (unit && labelTarget) {
+        registerAlias(slot, unit.name, labelTarget);
+        if (unit.shortPrefix) registerAlias(slot, unit.shortPrefix, labelTarget);
+        slotTargets.set(slot.id, labelTarget);
+      }
+
+      // Older cellars name the shelf inside the code itself.
+      const codeTarget = parseLocation(slot.displayCode);
+      if (codeTarget && codeTarget.unit) {
+        registerAlias(slot, codeTarget.unit, codeTarget);
+        if (!slotTargets.has(slot.id)) slotTargets.set(slot.id, codeTarget);
+      }
     }
+
+    const resolveSlot = (value: string): SlotRow | undefined => {
+      const exact = codeLookup.get(slotMatchKey(value));
+      if (exact) return exact;
+
+      const target = parseLocation(value);
+      if (!target) return undefined;
+
+      const direct = aliasLookup.get(locationKey(target));
+      if (direct) return direct;
+
+      // The sheet may say "Fridge" while the unit is "Wine Fridge".
+      if (target.unit) {
+        for (const unitKey of unitKeys) {
+          if (unitKey.includes(target.unit) || target.unit.includes(unitKey)) {
+            const hit = aliasLookup.get(
+              `${unitKey}|${target.kind}|${target.value ?? ""}`
+            );
+            if (hit) return hit;
+          }
+        }
+      }
+
+      // Last resort: the target is unambiguous across the whole cellar.
+      const bucket = targetBuckets.get(`${target.kind}|${target.value ?? ""}`);
+      if (bucket && bucket.length === 1) return bucket[0];
+      return undefined;
+    };
 
     const existingWines = await tx
       .select({
@@ -440,13 +548,7 @@ export async function importWines(
       const resolvedCodes: string[] = [];
       let unplaced = 0;
 
-      const lookup = (code: string) => {
-        const alias = locationAlias(code);
-        return (
-          slotLookup.get(`code:${slotMatchKey(code)}`) ??
-          (alias ? slotLookup.get(`alias:${alias}`) : undefined)
-        );
-      };
+      const lookup = (code: string) => resolveSlot(code);
 
       // First pass: one bottle per location named in the sheet.
       for (const code of row.locations) {
@@ -457,25 +559,52 @@ export async function importWines(
           warnings.push(`Location “${code}” is not a slot in this cellar`);
           continue;
         }
-        const used = occupancy.get(slot.id) ?? 0;
-        if (used >= slot.capacity) {
-          warnings.push(`Location “${slot.displayCode}” is full`);
+        let chosen = slot;
+        let used = occupancy.get(chosen.id) ?? 0;
+        if (used >= chosen.capacity) {
+          // A shelf split into front-to-back positions answers to one name: use a free position.
+          const target = slotTargets.get(chosen.id) ?? parseLocation(code);
+          const bucket = target
+            ? unitBuckets.get(
+                `${chosen.storageUnitId}|${target.kind}|${target.value ?? ""}`
+              )
+            : undefined;
+          const free = bucket?.find(
+            (candidate) => (occupancy.get(candidate.id) ?? 0) < candidate.capacity
+          );
+          if (free) {
+            chosen = free;
+            used = occupancy.get(free.id) ?? 0;
+          }
+        }
+        if (used >= chosen.capacity) {
+          warnings.push(`Location “${chosen.displayCode}” is full`);
           continue;
         }
-        occupancy.set(slot.id, used + 1);
-        resolvedCodes.push(slot.displayCode);
+        occupancy.set(chosen.id, used + 1);
+        resolvedCodes.push(chosen.displayCode);
       }
 
-      // Second pass: bulk shelves hold the rest of the quantity named for them.
+      // Second pass: bulk shelves (and their sibling positions) hold the rest.
       if (resolvedCodes.length < row.quantity) {
         for (const displayCode of [...new Set(resolvedCodes)]) {
           const slot = lookup(displayCode);
           if (!slot) continue;
-          let used = occupancy.get(slot.id) ?? 0;
-          while (resolvedCodes.length < row.quantity && used < slot.capacity) {
-            occupancy.set(slot.id, used + 1);
-            resolvedCodes.push(slot.displayCode);
-            used += 1;
+          const slotTarget = slotTargets.get(slot.id) ?? parseLocation(slot.displayCode);
+          const bucket = slotTarget
+            ? unitBuckets.get(
+                `${slot.storageUnitId}|${slotTarget.kind}|${slotTarget.value ?? ""}`
+              ) ?? [slot]
+            : [slot];
+
+          for (const candidate of bucket) {
+            let used = occupancy.get(candidate.id) ?? 0;
+            while (resolvedCodes.length < row.quantity && used < candidate.capacity) {
+              occupancy.set(candidate.id, used + 1);
+              resolvedCodes.push(candidate.displayCode);
+              used += 1;
+            }
+            if (resolvedCodes.length >= row.quantity) break;
           }
           if (resolvedCodes.length >= row.quantity) break;
         }
@@ -586,7 +715,7 @@ export async function importWines(
             inventoryId,
             wineId,
             purchaseId,
-            slotId: code ? (slotLookup.get(`code:${slotMatchKey(code)}`)?.id ?? null) : null,
+            slotId: code ? (resolveSlot(code)?.id ?? null) : null,
             sizeMl: row.sizeMl,
             status: "in_stock" as const,
           };
@@ -615,5 +744,5 @@ export const importInternals = {
   splitProducer,
   splitSize,
   mapColor,
-  locationAlias,
+  parseLocation,
 };

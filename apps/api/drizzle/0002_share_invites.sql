@@ -1,0 +1,1 @@
+ALTER TABLE "user_invites" ALTER COLUMN "email" DROP NOT NULL;

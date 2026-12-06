@@ -189,6 +189,15 @@ test.describe("desktop", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test("creates a shareable invite link", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/settings");
+    await expect(page.getByText("Members & invites", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Create invite" }).click();
+    await expect(page.getByText(/\/register\?invite=/).first()).toBeVisible();
+  });
+
   test("shows consumed events in the activity filter", async ({ page }) => {
     await openSeededSession(page.context(), page);
     await page.goto("/home");
@@ -216,6 +225,15 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("creates a shareable invite link", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/settings");
+    await expect(page.getByText("Members & invites", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Create invite" }).click();
+    await expect(page.getByText(/\/register\?invite=/).first()).toBeVisible();
+  });
 
   test("uses the bottom bar and a full-screen sheet for wine details", async ({ page }) => {
     await openSeededSession(page.context(), page);

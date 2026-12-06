@@ -10,14 +10,14 @@ import { theme } from "../theme";
 
 export default function RegisterScreen() {
   const { status, register, apiBaseUrl, bootstrapError } = useAuth();
-  const params = useLocalSearchParams<{ first?: string }>();
+  const params = useLocalSearchParams<{ first?: string; invite?: string }>();
   const bootstrap = useBootstrapStatus();
   const firstRun = params.first === "1" || Boolean(bootstrap.data?.needsFirstUser);
   const inviteRequired = Boolean(bootstrap.data && !bootstrap.data.needsFirstUser && !bootstrap.data.allowPublicSignup);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [inviteToken, setInviteToken] = useState("");
+  const [inviteToken, setInviteToken] = useState(typeof params.invite === "string" ? params.invite : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [serverOpen, setServerOpen] = useState(false);

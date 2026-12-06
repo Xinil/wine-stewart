@@ -57,7 +57,7 @@ async function claimInvite(
   if (invite.expiresAt.getTime() <= Date.now()) {
     throw ApiError.badRequest("Invite token has expired", "INVITE_EXPIRED");
   }
-  if (invite.email.toLowerCase() !== email) {
+  if (invite.email && invite.email.toLowerCase() !== email) {
     throw ApiError.forbidden("This invite was issued to a different email address", "INVITE_EMAIL_MISMATCH");
   }
   return invite;
@@ -183,7 +183,8 @@ export async function membershipsForUser(userId: string): Promise<MembershipSumm
 
 export interface CreateInviteRequest {
   actor: AuthedUser;
-  email: string;
+  /** Omit for a shareable link invite. */
+  email?: string;
   inventoryId?: string;
   role?: InviteRole;
   expiresInDays: number;
@@ -230,7 +231,17 @@ export async function createInviteOrAddMember(input: CreateInviteRequest): Promi
   }
 
   const targetRole: InviteRole | null = inventoryId ? input.role ?? "viewer" : null;
-  const existingRows = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+  if (!email && !inventoryId) {
+    throw ApiError.badRequest(
+      "Account invites need an email; use an inventoryId for a shareable link",
+      "INVITE_TARGET_REQUIRED"
+    );
+  }
+
+  const existingRows = email
+    ? await db.select().from(users).where(eq(users.email, email)).limit(1)
+    : [];
   const existingUser = existingRows[0];
 
   if (existingUser) {
@@ -279,7 +290,7 @@ export async function createInviteOrAddMember(input: CreateInviteRequest): Promi
   const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
   await db.insert(userInvites).values({
-    email,
+    email: email ?? null,
     token: inviteToken,
     invitedByUserId: actor.id,
     targetInventoryId: inventoryId ?? null,
@@ -291,10 +302,11 @@ export async function createInviteOrAddMember(input: CreateInviteRequest): Promi
     mode: "invite",
     invite: {
       token: inviteToken,
-      email,
+      email: email ?? null,
       expiresAt: expiresAt.toISOString(),
       inventoryId: inventoryId ?? null,
       role: targetRole,
+      path: `/register?invite=${inviteToken}`,
     },
   };
 }

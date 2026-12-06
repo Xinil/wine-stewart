@@ -45,12 +45,18 @@ export const LoginSchema = z.object({
 });
 
 // Instance admins omit inventoryId (account-only invite); inventory owners must scope the invite.
-export const CreateInviteSchema = z.object({
-  email: emailSchema,
-  inventoryId: z.string().uuid().optional(),
-  role: InviteRoleEnum.optional(),
-  expiresInDays: z.number().int().min(1).max(90).default(7),
-});
+export const CreateInviteSchema = z
+  .object({
+    // Omit the email to mint a shareable link invite that any holder can redeem once.
+    email: emailSchema.optional(),
+    inventoryId: z.string().uuid().optional(),
+    role: InviteRoleEnum.optional(),
+    expiresInDays: z.number().int().min(1).max(90).default(7),
+  })
+  .refine((value) => Boolean(value.email) || Boolean(value.inventoryId), {
+    message: "Provide an email, or an inventoryId for a shareable link invite",
+    path: ["email"],
+  });
 export type CreateInviteInput = z.infer<typeof CreateInviteSchema>;
 
 // Layout builder schemas for flexible cellars & fridges
@@ -291,10 +297,13 @@ export interface MeResponse {
 
 export interface InviteDetails {
   token: string;
-  email: string;
+  /** null for link invites that anyone holding the token may redeem. */
+  email: string | null;
   expiresAt: string;
   inventoryId: string | null;
   role: InviteRole | null;
+  /** Relative path the app turns into a full URL, e.g. /register?invite=<token>. */
+  path: string;
 }
 
 export type CreateInviteResponse =

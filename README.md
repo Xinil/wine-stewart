@@ -32,7 +32,8 @@ Optionally start the bundled Postgres instead of using your own:
 | Rule | Behaviour |
 | --- | --- |
 | First-user bootstrap | With 0 users, `POST /auth/register` creates an instance admin and their default inventory, regardless of `ALLOW_PUBLIC_SIGNUP`. |
-| Invite lock | With >= 1 user and `ALLOW_PUBLIC_SIGNUP=false`, registration requires an unexpired, unused `inviteToken` issued to the same email. |
+| Invite lock | With >= 1 user and `ALLOW_PUBLIC_SIGNUP=false`, registration requires an unexpired, unused `inviteToken`. |
+| Shareable link invite | `POST /invites` with an `inventoryId` and no email mints a single-use link (`/register?invite=<token>`); any holder can register once and joins that cellar with the given role. An invite with an email is bound to that address. |
 | `owner` | Everything in the inventory, including member management. |
 | `editor` | Storage, wines, purchases, bottles, and own reviews. |
 | `viewer` | Read-only inventory access plus create/update/delete of their own reviews. |

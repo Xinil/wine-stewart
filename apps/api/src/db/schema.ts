@@ -44,7 +44,8 @@ export const users = pgTable("users", {
 
 export const userInvites = pgTable("user_invites", {
   id: uuid("id").defaultRandom().primaryKey(),
-  email: text("email").notNull(),
+  /** null -> link invite: the token itself authorises whoever redeems it first. */
+  email: text("email"),
   token: text("token").notNull().unique(),
   invitedByUserId: uuid("invited_by_user_id")
     .notNull()

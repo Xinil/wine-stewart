@@ -12,6 +12,7 @@ import {
   bootstrapWithInventory,
   createInstanceInvite,
   createInvitedUser,
+  memberWithRole,
   register,
 } from "./helpers.js";
 
@@ -361,16 +362,25 @@ describe("POST /invites", () => {
     expect(response.body.error.code).toBe("ROLE_WITHOUT_INVENTORY");
   });
 
-  it("never allows an invite to grant ownership", async () => {
+  it("only lets the instance admin grant ownership through an invite", async () => {
     const admin = await bootstrapWithInventory();
+    const coOwner = await memberWithRole(admin, admin.inventoryId, "co-owner@example.com", "owner");
 
-    const response = await request(app)
+    // A cellar owner cannot mint another owner...
+    const escalation = await request(app)
+      .post("/api/invites")
+      .set(auth(coOwner.token))
+      .send({ inventoryId: admin.inventoryId, role: "owner" });
+    expect(escalation.status).toBe(403);
+    expect(escalation.body.error.code).toBe("ADMIN_REQUIRED");
+
+    // ...but the instance admin can, which is how a new cellar is handed over.
+    const handover = await request(app)
       .post("/api/invites")
       .set(auth(admin.token))
-      .send({ email: "friend@example.com", inventoryId: admin.inventoryId, role: "owner" });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
+      .send({ inventoryId: admin.inventoryId, role: "owner" });
+    expect(handover.status).toBe(201);
+    expect(handover.body.invite.role).toBe("owner");
   });
 
   it("404s for an inventory that does not exist", async () => {

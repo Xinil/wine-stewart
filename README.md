@@ -34,12 +34,18 @@ Optionally start the bundled Postgres instead of using your own:
 | First-user bootstrap | With 0 users, `POST /auth/register` creates an instance admin and their default inventory, regardless of `ALLOW_PUBLIC_SIGNUP`. |
 | Invite lock | With >= 1 user and `ALLOW_PUBLIC_SIGNUP=false`, registration requires an unexpired, unused `inviteToken`. |
 | Shareable link invite | `POST /invites` with an `inventoryId` and no email mints a single-use link (`/register?invite=<token>`); any holder can register once and joins that cellar with the given role. An invite with an email is bound to that address. |
+| Instance admin | Exactly one, created by the first-user bootstrap. Only they can create cellars (`POST /admin/inventories`) and hand one over with an owner-role invite; a cellar owner can invite viewers/editors but never another owner. |
 | `owner` | Everything in the inventory, including member management. |
 | `editor` | Storage, wines, purchases, bottles, and own reviews. |
 | `viewer` | Read-only inventory access plus create/update/delete of their own reviews. |
 
 Membership in `inventory_members` is the only way into inventory data; instance admin is a separate
-instance-level flag and does not grant cellar access.
+instance-level flag and does not grant cellar access. A cellar created from `/admin` deliberately has
+no membership row for the admin: the owner invite is what transfers it to somebody else, so their
+cellar stays independent (they only ever see their own).
+
+Invite history lives at `GET /invites?inventoryId=…` (owner or instance admin) and returns each token
+with `status: active | used | expired`, so a lost link can be re-shared without minting a new one.
 
 ## API
 

@@ -6,13 +6,24 @@ import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { InventorySwitcher } from "./inventory-switcher";
 
-type NavHref = "/home" | "/inventory" | "/settings";
+type NavHref = "/home" | "/inventory" | "/settings" | "/admin";
 
-const NAV_ITEMS: { href: NavHref; label: string; monogram: string }[] = [
+interface NavItem {
+  href: NavHref;
+  label: string;
+  monogram: string;
+}
+
+const BASE_NAV: NavItem[] = [
   { href: "/home", label: "Home", monogram: "H" },
   { href: "/inventory", label: "Inventory", monogram: "I" },
   { href: "/settings", label: "Settings", monogram: "S" },
 ];
+
+/** The admin tab only exists for the single instance admin. */
+function navItems(isInstanceAdmin: boolean): NavItem[] {
+  return isInstanceAdmin ? [...BASE_NAV, { href: "/admin", label: "Admin", monogram: "A" }] : BASE_NAV;
+}
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -35,7 +46,7 @@ function isActive(pathname: string, href: NavHref): boolean {
 export function SideRail() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, activeMembership } = useAuth();
+  const { user, activeMembership, isInstanceAdmin } = useAuth();
 
   return (
     <View testID="side-rail" style={styles.rail}>
@@ -45,7 +56,7 @@ export function SideRail() {
       </View>
 
       <View style={styles.railNav}>
-        {NAV_ITEMS.map((item) => {
+        {navItems(isInstanceAdmin).map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <Pressable
@@ -86,10 +97,11 @@ export function BottomBar() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isInstanceAdmin } = useAuth();
 
   return (
     <View testID="bottom-bar" style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {NAV_ITEMS.map((item) => {
+      {navItems(isInstanceAdmin).map((item) => {
         const active = isActive(pathname, item.href);
         return (
           <Pressable

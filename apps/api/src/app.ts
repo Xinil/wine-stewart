@@ -10,6 +10,7 @@ import { corsOrigin } from "./config.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { invitesRouter } from "./routes/invites.js";
+import { adminRouter } from "./routes/admin.js";
 import { inventoriesRouter } from "./routes/inventories.js";
 
 /**
@@ -45,6 +46,7 @@ export function createApp(): Express {
 
   api.use("/auth", authRouter);
   api.use("/invites", invitesRouter);
+  api.use("/admin", adminRouter);
   api.use("/inventories", inventoriesRouter);
 
   app.use("/api", api);

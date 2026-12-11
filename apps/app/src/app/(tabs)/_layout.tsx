@@ -28,6 +28,7 @@ export default function TabsLayout() {
             <Tabs.Screen name="home" options={{ title: "Home" }} />
             <Tabs.Screen name="inventory" options={{ title: "Inventory" }} />
             <Tabs.Screen name="settings" options={{ title: "Settings" }} />
+            <Tabs.Screen name="admin" options={{ title: "Admin" }} />
           </Tabs>
         </View>
       </View>

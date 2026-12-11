@@ -232,6 +232,14 @@ export async function createInviteOrAddMember(input: CreateInviteRequest): Promi
 
   const targetRole: InviteRole | null = inventoryId ? input.role ?? "viewer" : null;
 
+  // Handover is an instance-admin action: cellar owners must not be able to mint peers.
+  if (targetRole === "owner" && !actor.isInstanceAdmin) {
+    throw ApiError.forbidden(
+      "Only the instance admin can hand a cellar over with an owner invite",
+      "ADMIN_REQUIRED"
+    );
+  }
+
   if (!email && !inventoryId) {
     throw ApiError.badRequest(
       "Account invites need an email; use an inventoryId for a shareable link",

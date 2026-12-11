@@ -187,6 +187,34 @@ async function expectInviteLinkCopied(context: BrowserContext, page: Page) {
   }
 }
 
+
+async function expectSearchClear(page: Page) {
+  const input = page.getByPlaceholder(/Producer, wine, varietal, region or slot code/);
+  await input.fill("merlot");
+  const clear = page.getByTestId("field-clear");
+  await expect(clear).toBeVisible();
+
+  await clear.click();
+  await expect(input).toHaveValue("");
+  // Clearing must leave the caret in the box so typing can continue immediately.
+  expect(await input.evaluate((el) => el === document.activeElement)).toBe(true);
+  await expect(clear).toHaveCount(0);
+}
+
+async function expectAdminCreatesCellar(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/admin");
+  await expect(page.getByText(/Only the instance admin/)).toHaveCount(0);
+
+  const cellarName = `E2E Handover ${Date.now()}`;
+  await page.getByPlaceholder("e.g. Sam's cellar").fill(cellarName);
+  await page.getByRole("button", { name: "Create cellar" }).click();
+
+  await expect(page.getByText(cellarName, { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Create invite link" }).click();
+  await expect(page.getByTestId("admin-invite-link")).toContainText("/register?invite=");
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -235,6 +263,16 @@ test.describe("desktop", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test("clears the inventory search box", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/inventory");
+    await expectSearchClear(page);
+  });
+
+  test("creates a cellar and its owner invite from admin", async ({ context, page }) => {
+    await expectAdminCreatesCellar(context, page);
+  });
+
   test("copies the invite link to the clipboard", async ({ context, page }) => {
     await expectInviteLinkCopied(context, page);
   });
@@ -246,6 +284,8 @@ test.describe("desktop", () => {
 
     await page.getByRole("button", { name: "Create invite" }).click();
     await expect(page.getByText(/\/register\?invite=/).first()).toBeVisible();
+    // The created invite is listed so it can be re-shared later.
+    await expect(page.getByTestId("invite-history-active").first()).toBeVisible();
   });
 
   test("copies the invite link without the Clipboard API (plain http)", async ({ context, page }) => {
@@ -334,6 +374,16 @@ test.describe("desktop", () => {
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("clears the inventory search box", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/inventory");
+    await expectSearchClear(page);
+  });
+
+  test("creates a cellar and its owner invite from admin", async ({ context, page }) => {
+    await expectAdminCreatesCellar(context, page);
+  });
+
   test("copies the invite link to the clipboard", async ({ context, page }) => {
     await expectInviteLinkCopied(context, page);
   });
@@ -345,6 +395,8 @@ test.describe("mobile", () => {
 
     await page.getByRole("button", { name: "Create invite" }).click();
     await expect(page.getByText(/\/register\?invite=/).first()).toBeVisible();
+    // The created invite is listed so it can be re-shared later.
+    await expect(page.getByTestId("invite-history-active").first()).toBeVisible();
   });
 
   test("uses the bottom bar and a full-screen sheet for wine details", async ({ page }) => {

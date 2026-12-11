@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useRef, type ComponentRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -195,20 +195,45 @@ export function TextField({
   label,
   hint,
   style,
+  clearable = false,
+  clearLabel = "Clear",
   ...inputProps
 }: {
   label: string;
   hint?: string;
   style?: StyleProp<ViewStyle>;
+  /** Shows an x that empties the field and returns focus to it, e.g. for search boxes. */
+  clearable?: boolean;
+  clearLabel?: string;
 } & TextInputProps) {
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const hasValue = typeof inputProps.value === "string" && inputProps.value.length > 0;
+
   return (
     <View style={[styles.field, style]}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <TextInput
-        placeholderTextColor={theme.colors.muted}
-        style={[styles.input, inputProps.multiline ? styles.inputMultiline : null]}
-        {...inputProps}
-      />
+      <View style={styles.inputWrap}>
+        <TextInput
+          ref={inputRef}
+          placeholderTextColor={theme.colors.muted}
+          style={[styles.input, inputProps.multiline ? styles.inputMultiline : null]}
+          {...inputProps}
+        />
+        {clearable && hasValue ? (
+          <Pressable
+            testID="field-clear"
+            accessibilityRole="button"
+            accessibilityLabel={clearLabel}
+            onPress={() => {
+              inputProps.onChangeText?.("");
+              inputRef.current?.focus();
+            }}
+            style={({ pressed }) => [styles.clearButton, pressed ? styles.clearButtonPressed : null]}
+          >
+            <Text style={styles.clearGlyph}>×</Text>
+          </Pressable>
+        ) : null}
+      </View>
       {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
     </View>
   );
@@ -393,6 +418,19 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     textTransform: "uppercase",
   },
+  inputWrap: { position: "relative", justifyContent: "center" },
+  clearButton: {
+    position: "absolute",
+    right: 6,
+    top: 0,
+    bottom: 0,
+    width: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: theme.radius.sm,
+  },
+  clearButtonPressed: { backgroundColor: theme.colors.surfaceAlt },
+  clearGlyph: { color: theme.colors.muted, fontSize: 20, lineHeight: 22, fontWeight: "600" },
   input: {
     backgroundColor: theme.colors.surfaceAlt,
     borderWidth: 1,

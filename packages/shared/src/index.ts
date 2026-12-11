@@ -14,7 +14,8 @@ export const MemberRoleEnum = z.enum(["owner", "editor", "viewer"]);
 export type MemberRole = z.infer<typeof MemberRoleEnum>;
 
 // Roles that can be granted through an invite. Ownership is transferred, never invited.
-export const InviteRoleEnum = z.enum(["editor", "viewer"]);
+// "owner" is for handing a newly created cellar to someone else.
+export const InviteRoleEnum = z.enum(["owner", "editor", "viewer"]);
 export type InviteRole = z.infer<typeof InviteRoleEnum>;
 
 export const StorageUnitTypeEnum = z.enum(["grid", "shelf_depth", "unstructured"]);
@@ -305,6 +306,36 @@ export interface InviteDetails {
   /** Relative path the app turns into a full URL, e.g. /register?invite=<token>. */
   path: string;
 }
+
+export interface InviteHistoryItem {
+  token: string;
+  email: string | null;
+  inventoryId: string | null;
+  role: InviteRole | null;
+  expiresAt: string;
+  createdAt: string;
+  usedAt: string | null;
+  path: string;
+  /** "active" | "used" | "expired", computed server-side against the clock. */
+  status: "active" | "used" | "expired";
+}
+
+export type InviteHistoryResponse = InviteHistoryItem[];
+
+export const CreateInventorySchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+export type CreateInventoryInput = z.infer<typeof CreateInventorySchema>;
+
+export interface AdminInventorySummary {
+  id: string;
+  name: string;
+  memberCount: number;
+  bottleCount: number;
+  createdAt: string;
+}
+
+export type AdminInventoryListResponse = AdminInventorySummary[];
 
 export type CreateInviteResponse =
   | { mode: "invite"; invite: InviteDetails }

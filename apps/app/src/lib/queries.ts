@@ -10,6 +10,10 @@ import type {
   ConsumeBottleResponse,
   CreateInviteInput,
   CreateInviteResponse,
+  CreateInventoryInput,
+  AdminInventoryListResponse,
+  AdminInventorySummary,
+  InviteHistoryResponse,
   CreateStorageUnitInput,
   InventorySummaryResponse,
   MoveBottleResponse,
@@ -102,6 +106,7 @@ export function useCreateInvite() {
       }),
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["summary", inventoryId] });
+      queryClient.invalidateQueries({ queryKey: ["invites", inventoryId] });
       await refreshSession();
     },
   });
@@ -277,5 +282,45 @@ export function useUpdatePurchase(wineId: string | null) {
         { method: "PATCH", body: input, token }
       ),
     onSuccess: () => invalidateCellar(queryClient, inventoryId),
+  });
+}
+
+export function useInvites(inventoryId: string | null) {
+  const { apiBaseUrl, token } = useScope();
+
+  return useQuery({
+    queryKey: ["invites", inventoryId],
+    enabled: Boolean(token && inventoryId),
+    queryFn: () =>
+      apiRequest<InviteHistoryResponse>(apiBaseUrl, `/invites?inventoryId=${inventoryId}`, { token }),
+  });
+}
+
+export function useAdminInventories(enabled: boolean) {
+  const { apiBaseUrl, token } = useScope();
+
+  return useQuery({
+    queryKey: ["admin-inventories"],
+    enabled: Boolean(enabled && token),
+    queryFn: () => apiRequest<AdminInventoryListResponse>(apiBaseUrl, "/admin/inventories", { token }),
+  });
+}
+
+export function useCreateInventory() {
+  const { apiBaseUrl, token } = useScope();
+  const queryClient = useQueryClient();
+  const { refreshSession } = useAuth();
+
+  return useMutation({
+    mutationFn: (input: CreateInventoryInput) =>
+      apiRequest<AdminInventorySummary>(apiBaseUrl, "/admin/inventories", {
+        method: "POST",
+        body: input,
+        token,
+      }),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-inventories"] });
+      await refreshSession();
+    },
   });
 }

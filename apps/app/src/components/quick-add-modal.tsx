@@ -269,6 +269,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                   placeholder="Producer, wine or varietal"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  clearable
+                  clearLabel="Clear wine search"
                 />
                 {selectedWine ? (
                   <View style={styles.selected}>

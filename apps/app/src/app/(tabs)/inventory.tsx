@@ -236,6 +236,8 @@ export default function InventoryScreen() {
         placeholder="Producer, wine, varietal, region or slot code (K 3)"
         autoCapitalize="none"
         autoCorrect={false}
+        clearable
+        clearLabel="Clear search"
       />
 
       <View style={styles.group}>

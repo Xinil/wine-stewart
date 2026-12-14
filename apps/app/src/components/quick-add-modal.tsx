@@ -22,6 +22,7 @@ import { formatMoney, formatRating, wineLabel } from "../lib/format";
 import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
 import { COLOR_OPTIONS, searchWines } from "../lib/wine-filters";
 import { CountryField } from "./country-field";
+import { SuggestField } from "./suggest-field";
 import { DateField } from "./date-field";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
@@ -109,6 +110,15 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   }, [visible]);
 
   const wines = winesQuery.data ?? [];
+
+  const producerOptions = useMemo(
+    () => Array.from(new Set(wines.map((wine) => wine.producer).filter(Boolean))),
+    [wines]
+  );
+  const varietalOptions = useMemo(
+    () => Array.from(new Set(wines.map((wine) => wine.varietal).filter(Boolean))),
+    [wines]
+  );
   const selectedWine = wines.find((wine) => wine.id === selectedWineId) ?? null;
   const results = useMemo(() => searchWines(wines, search, 6), [wines, search]);
 
@@ -313,7 +323,14 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
               </View>
             ) : (
               <View style={styles.group}>
-                <TextField label="Producer" value={producer} onChangeText={setProducer} placeholder="Chateau Test" />
+                <SuggestField
+                  label="Producer"
+                  value={producer}
+                  onChangeText={setProducer}
+                  options={producerOptions}
+                  placeholder="Chateau Test"
+                  testID="producer-field"
+                />
                 <TextField label="Wine name" value={name} onChangeText={setName} placeholder="Reserve Rouge" />
                 <Row gap={theme.space.sm}>
                   <TextField
@@ -324,12 +341,14 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                     keyboardType="number-pad"
                     style={styles.narrow}
                   />
-                  <TextField
+                  <SuggestField
                     label="Varietal"
                     value={varietal}
                     onChangeText={setVarietal}
+                    options={varietalOptions}
                     placeholder="Cabernet Sauvignon"
                     style={styles.flex}
+                    testID="varietal-field"
                   />
                 </Row>
                 <View style={styles.group}>

@@ -1,7 +1,7 @@
 import type { WineColor, WineListItem } from "@wine-stewart/shared";
 
 export type StatusFilter = "in_stock" | "consumed" | "ordered" | "all";
-export type SortKey = "name" | "vintage" | "qty" | "avgPrice" | "myRating";
+export type SortKey = "name" | "vintage" | "qty" | "avgPrice" | "rating";
 export type SortDirection = "asc" | "desc";
 
 export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -16,7 +16,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "vintage", label: "Vintage" },
   { value: "qty", label: "Qty" },
   { value: "avgPrice", label: "Cost" },
-  { value: "myRating", label: "My Rating" },
+  { value: "rating", label: "Rating" },
 ];
 
 export const COLOR_OPTIONS: { value: WineColor; label: string }[] = [
@@ -120,8 +120,8 @@ function sortValue(wine: WineListItem, key: SortKey, status: StatusFilter): numb
       return quantityFor(wine, status);
     case "avgPrice":
       return wine.avgPrice;
-    case "myRating":
-      return wine.myRating;
+    case "rating":
+      return wine.sharedAvgRating;
     default:
       return null;
   }

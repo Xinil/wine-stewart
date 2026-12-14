@@ -237,6 +237,49 @@ async function expectSpaceInsensitiveSearch(page: Page) {
   await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
 }
 
+
+async function expectProducerSuggestions(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "+ Add Wine" }).first().click();
+  await page.getByRole("button", { name: "New wine", exact: true }).click();
+
+  const producer = page.getByTestId("producer-field");
+  await producer.fill("E2E Pro");
+  await page.getByRole("button", { name: "E2E Producer", exact: true }).click();
+  await expect(producer).toHaveValue("E2E Producer");
+
+  const varietal = page.getByTestId("varietal-field");
+  await varietal.fill("Merl");
+  await page.getByRole("button", { name: "Merlot", exact: true }).click();
+  await expect(varietal).toHaveValue("Merlot");
+}
+
+async function expectConsumeWineSearch(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Consume Bottle" }).first().click();
+
+  const search = page.getByTestId("consume-wine-search");
+  await search.fill(seed.wineName);
+  const result = page.getByTestId("consume-wine-result").first();
+  await expect(result).toBeVisible();
+  await result.click();
+
+  // Picking the wine fills the slot code, so the rest of the flow is unchanged.
+  await expect(page.getByPlaceholder("K 3")).toHaveValue(seed.slotCode);
+}
+
+async function expectInventoryTableChrome(page: Page) {
+  await openSeededSession(page.context(), page);
+  await page.goto("/inventory");
+
+  await expect(page.getByText("Rating", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Shared", { exact: true })).toHaveCount(0);
+  // Import/Export live at the bottom of the list, not in the primary action row.
+  await expect(page.getByTestId("data-actions")).toBeVisible();
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -283,6 +326,18 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("suggests existing producers and varietals", async ({ context, page }) => {
+    await expectProducerSuggestions(context, page);
+  });
+
+  test("searches wines inside the consume modal", async ({ context, page }) => {
+    await expectConsumeWineSearch(context, page);
+  });
+
+  test("shows Rating and keeps data actions at the bottom", async ({ page }) => {
+    await expectInventoryTableChrome(page);
   });
 
   test("finds a slot code typed without spaces", async ({ page }) => {
@@ -410,6 +465,18 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("suggests existing producers and varietals", async ({ context, page }) => {
+    await expectProducerSuggestions(context, page);
+  });
+
+  test("searches wines inside the consume modal", async ({ context, page }) => {
+    await expectConsumeWineSearch(context, page);
+  });
+
+  test("shows Rating and keeps data actions at the bottom", async ({ page }) => {
+    await expectInventoryTableChrome(page);
+  });
 
   test("finds a slot code typed without spaces", async ({ page }) => {
     await expectSpaceInsensitiveSearch(page);

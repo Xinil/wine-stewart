@@ -13,6 +13,7 @@ import { ApiClientError, errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 import { formatDate, wineLabel } from "../lib/format";
 import { useConsumeBottle, useStorageUnits, useWines } from "../lib/queries";
+import { searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { Badge, Banner, Body, Button, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
@@ -50,6 +51,7 @@ export function QuickConsumeModal({
   const consume = useConsumeBottle();
 
   const [code, setCode] = useState("");
+  const [wineSearch, setWineSearch] = useState("");
   const [bottleId, setBottleId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<ConsumeCandidate[]>([]);
   const [draft, setDraft] = useState<ConsumeDraft>(createConsumeDraft);
@@ -59,6 +61,7 @@ export function QuickConsumeModal({
   useEffect(() => {
     if (!visible) return;
     setCode("");
+    setWineSearch("");
     setBottleId(null);
     setCandidates([]);
     setDraft(createConsumeDraft());
@@ -85,6 +88,21 @@ export function QuickConsumeModal({
           .filter((entry) => entry.displayCode.toLowerCase().includes(codeNormalized))
           .slice(0, 5)
       : [];
+
+  // Same matcher as the inventory screen, so "pinot", "H8" and "E2E-13A1" all work here too.
+  const wineMatches = useMemo(
+    () => searchWines(winesQuery.data ?? [], wineSearch, 6).filter((entry) => entry.inStockCount > 0),
+    [winesQuery.data, wineSearch]
+  );
+
+  const pickWine = (entry: (typeof wineMatches)[number]) => {
+    const [firstBadge] = entry.slotBadges;
+    setWineSearch(`${wineLabel(entry.producer, entry.name)}${entry.vintage ? ` ${entry.vintage}` : ""}`);
+    setBottleId(null);
+    setCandidates([]);
+    setSuccess(null);
+    if (firstBadge) setCode(firstBadge);
+  };
 
   const canSubmit = Boolean(slot && slot.inStockCount > 0) || Boolean(bottleId);
 
@@ -133,6 +151,54 @@ export function QuickConsumeModal({
           </View>
 
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <TextField
+              label="Find the wine"
+              value={wineSearch}
+              onChangeText={(value) => {
+                setWineSearch(value);
+                setSuccess(null);
+              }}
+              placeholder="Producer, wine, varietal or a slot code"
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearable
+              clearLabel="Clear wine search"
+              testID="consume-wine-search"
+              hint="Search like the inventory list, then pick the bottle."
+            />
+
+            {wineSearch.trim().length > 0 ? (
+              <View style={styles.wineResults}>
+                {wineMatches.length === 0 ? (
+                  <Muted>No wine in stock matches “{wineSearch.trim()}”.</Muted>
+                ) : (
+                  wineMatches.map((entry) => (
+                    <Pressable
+                      key={entry.id}
+                      testID="consume-wine-result"
+                      accessibilityRole="button"
+                      onPress={() => pickWine(entry)}
+                      style={({ pressed }) => [
+                        styles.wineResult,
+                        pressed ? styles.candidatePressed : null,
+                      ]}
+                    >
+                      <View style={styles.candidateText}>
+                        <Body style={styles.candidateName}>
+                          {wineLabel(entry.producer, entry.name)}
+                          {entry.vintage ? ` ${entry.vintage}` : ""}
+                        </Body>
+                        <Muted>
+                          {[entry.varietal, ...entry.slotBadges].filter(Boolean).join(" · ")}
+                        </Muted>
+                      </View>
+                      <Text style={styles.candidatePick}>{entry.inStockCount} in stock</Text>
+                    </Pressable>
+                  ))
+                )}
+              </View>
+            ) : null}
+
             <TextField
               label="Slot code"
               value={code}
@@ -295,6 +361,17 @@ const styles = StyleSheet.create({
   },
   previewHeader: { justifyContent: "space-between", width: "100%" },
   previewWine: { fontSize: theme.font.md, fontWeight: "600" },
+  wineResults: { gap: 6 },
+  wineResult: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.space.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    padding: theme.space.sm,
+  },
   candidates: { gap: theme.space.sm },
   candidate: {
     flexDirection: "row",

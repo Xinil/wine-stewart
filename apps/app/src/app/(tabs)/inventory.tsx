@@ -210,23 +210,7 @@ export default function InventoryScreen() {
               />
             </>
           ) : null}
-          {canWrite ? (
-            <Button
-              label="Import"
-              variant="secondary"
-              style={styles.actionButton}
-              onPress={() => router.push("/import")}
-            />
-          ) : null}
-          <Button
-            label={exporting ? "Exporting…" : "Export"}
-            variant="secondary"
-            loading={exporting}
-            style={styles.actionButton}
-            onPress={() => void exportCsv()}
-          />
         </View>
-        {exportNote ? <Muted>{exportNote}</Muted> : null}
       </View>
 
       <TextField
@@ -346,11 +330,11 @@ export default function InventoryScreen() {
             onPress={() => selectSort("avgPrice")}
           />
           <HeaderCell
-            label="Mine"
-            width={64}
+            label="Rating"
+            width={76}
             align="right"
-            active={sortKey === "myRating"}
-            onPress={() => selectSort("myRating")}
+            active={sortKey === "rating"}
+            onPress={() => selectSort("rating")}
           />
           <View style={styles.slotsCell}>
             <Text style={styles.tableHeaderLabel}>Slots</Text>
@@ -384,6 +368,27 @@ export default function InventoryScreen() {
           </Card>
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListFooterComponent={
+          <View style={styles.dataFooter} testID="data-actions">
+            <Muted>Data</Muted>
+            <Row gap={theme.space.sm}>
+              {canWrite ? (
+                <Button
+                  label="Import"
+                  variant="ghost"
+                  onPress={() => router.push("/import")}
+                />
+              ) : null}
+              <Button
+                label={exporting ? "Exporting…" : "Export"}
+                variant="ghost"
+                loading={exporting}
+                onPress={() => void exportCsv()}
+              />
+            </Row>
+            {exportNote ? <Muted>{exportNote}</Muted> : null}
+          </View>
+        }
         contentContainerStyle={styles.listContent}
         style={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -473,8 +478,8 @@ function DesktopRow({
       <Cell width={90} align="right">
         {formatMoney(wine.avgPrice)}
       </Cell>
-      <Cell width={64} align="right">
-        {formatRating(wine.myRating)}
+      <Cell width={76} align="right">
+        {formatRating(wine.sharedAvgRating)}
       </Cell>
       <View style={styles.slotsCell}>
         <Row gap={4}>
@@ -525,7 +530,7 @@ function MobileCard({
 
       <Row style={styles.mobileFooter} gap={theme.space.md}>
         <Text style={styles.meta}>Cost {formatMoney(wine.avgPrice)}</Text>
-        <Text style={styles.meta}>Mine {formatRating(wine.myRating)}</Text>
+        <Text style={styles.meta}>Rating {formatRating(wine.sharedAvgRating)}</Text>
       </Row>
     </Pressable>
   );
@@ -540,6 +545,13 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   actionButton: { flexGrow: 1, flexBasis: 0, minWidth: 140 },
   group: { gap: 6 },
+  dataFooter: {
+    marginTop: theme.space.lg,
+    paddingTop: theme.space.md,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    gap: theme.space.sm,
+  },
   separator: { height: theme.space.sm },
 
   tableHeader: {

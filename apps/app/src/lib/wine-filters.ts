@@ -1,7 +1,7 @@
 import type { WineColor, WineListItem } from "@wine-stewart/shared";
 
 export type StatusFilter = "in_stock" | "consumed" | "ordered" | "all";
-export type SortKey = "name" | "vintage" | "qty" | "avgPrice" | "myRating" | "sharedAvgRating";
+export type SortKey = "name" | "vintage" | "qty" | "avgPrice" | "myRating";
 export type SortDirection = "asc" | "desc";
 
 export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -15,9 +15,8 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "name", label: "Producer / Name" },
   { value: "vintage", label: "Vintage" },
   { value: "qty", label: "Qty" },
-  { value: "avgPrice", label: "Avg Price" },
+  { value: "avgPrice", label: "Cost" },
   { value: "myRating", label: "My Rating" },
-  { value: "sharedAvgRating", label: "Shared" },
 ];
 
 export const COLOR_OPTIONS: { value: WineColor; label: string }[] = [
@@ -44,6 +43,13 @@ export function matchesStatus(wine: WineListItem, status: StatusFilter): boolean
   return wine.inStockCount > 0;
 }
 
+const compact = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+
+/**
+ * Space-insensitive search: "H8" also finds "H 8", and "pinotnoir" finds "Pinot Noir".
+ * Both sides are compared twice — verbatim and with whitespace removed — so normal word searches
+ * keep working while slot codes can be typed without the spaces.
+ */
 export function matchesSearch(wine: WineListItem, rawQuery: string): boolean {
   const query = rawQuery.trim().toLowerCase();
   if (!query) return true;
@@ -57,7 +63,11 @@ export function matchesSearch(wine: WineListItem, rawQuery: string): boolean {
     wine.appellation ?? "",
     ...wine.slotBadges,
   ];
-  return fields.some((field) => field.toLowerCase().includes(query));
+  const compactQuery = compact(query);
+  return fields.some((field) => {
+    const lower = field.toLowerCase();
+    return lower.includes(query) || (compactQuery.length > 0 && compact(lower).includes(compactQuery));
+  });
 }
 
 /**
@@ -112,8 +122,6 @@ function sortValue(wine: WineListItem, key: SortKey, status: StatusFilter): numb
       return wine.avgPrice;
     case "myRating":
       return wine.myRating;
-    case "sharedAvgRating":
-      return wine.sharedAvgRating;
     default:
       return null;
   }

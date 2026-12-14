@@ -4,6 +4,7 @@ type Seed = {
   token: string;
   inventoryId: string;
   wineName: string;
+  slotCode: string;
   apiBase: string;
 };
 
@@ -99,14 +100,21 @@ async function seedCellar(request: APIRequestContext, baseURL: string): Promise<
   await request.post(`${baseURL}/api/inventories/${inventoryId}/bottles/consume`, {
     headers: auth,
     data: {
-      bottleId: addedBody.bottles[0]?.id,
+      // Consume the second bottle so slot "A 1" stays in stock for the search test below.
+      bottleId: (addedBody.bottles[1] ?? addedBody.bottles[0])?.id,
       removalReason: "drank",
       consumedAt: "2026-01-05T19:00:00",
       review: { rating: 7, description: "Backdated for the feed test" },
     },
   });
 
-  return { token: token as string, inventoryId: inventoryId as string, wineName, apiBase: `${baseURL}/api` };
+  return {
+    token: token as string,
+    inventoryId: inventoryId as string,
+    wineName,
+    slotCode: `${prefix} A 1`,
+    apiBase: `${baseURL}/api`,
+  };
 }
 
 async function openSeededSession(context: BrowserContext, page: Page) {
@@ -215,6 +223,20 @@ async function expectAdminCreatesCellar(context: BrowserContext, page: Page) {
   await expect(page.getByTestId("admin-invite-link")).toContainText("/register?invite=");
 }
 
+
+async function expectSpaceInsensitiveSearch(page: Page) {
+  await openSeededSession(page.context(), page);
+  await page.goto("/inventory");
+
+  const search = page.getByPlaceholder(/Producer, wine, varietal, region or slot code/);
+  // Same slot code, spaces removed: "E2E-123 A 1" -> "E2E-123A1".
+  await search.fill(seed.slotCode.replace(/\s+/g, ""));
+  await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
+
+  await search.fill(seed.slotCode);
+  await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -261,6 +283,21 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("finds a slot code typed without spaces", async ({ page }) => {
+    await expectSpaceInsensitiveSearch(page);
+  });
+
+  test("keeps secondary actions unfilled", async ({ page }) => {
+    await openSeededSession(page.context(), page);
+    await page.goto("/home");
+
+    // Only the primary action may look filled; a filled secondary button reads as "selected".
+    const consume = page.getByRole("button", { name: "Consume Bottle" }).first();
+    await expect(consume).toBeVisible();
+    const background = await consume.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(background).toBe("rgba(0, 0, 0, 0)");
   });
 
   test("clears the inventory search box", async ({ page }) => {
@@ -373,6 +410,10 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("finds a slot code typed without spaces", async ({ page }) => {
+    await expectSpaceInsensitiveSearch(page);
+  });
 
   test("clears the inventory search box", async ({ page }) => {
     await openSeededSession(page.context(), page);

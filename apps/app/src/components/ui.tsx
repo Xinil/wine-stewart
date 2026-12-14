@@ -179,7 +179,8 @@ export function Button({
 
 const buttonStyles: Record<ButtonVariant, ViewStyle> = {
   primary: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
-  secondary: { backgroundColor: theme.colors.surfaceAlt, borderColor: theme.colors.border },
+  // Outline, not filled: a filled button should only ever mean "this is the primary action".
+  secondary: { backgroundColor: "transparent", borderColor: theme.colors.border },
   ghost: { backgroundColor: "transparent", borderColor: theme.colors.border },
   danger: { backgroundColor: "transparent", borderColor: theme.colors.danger },
 };

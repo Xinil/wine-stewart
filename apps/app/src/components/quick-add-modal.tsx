@@ -127,9 +127,11 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   );
 
   const filteredSlots = useMemo(() => {
-    const needle = slotFilter.trim().toLowerCase();
+    const needle = slotFilter.trim().toLowerCase().replace(/\s+/g, "");
     if (!needle) return openSlots;
-    return openSlots.filter((slot) => slot.displayCode.toLowerCase().includes(needle));
+    return openSlots.filter((slot) =>
+      slot.displayCode.toLowerCase().replace(/\s+/g, "").includes(needle)
+    );
   }, [openSlots, slotFilter]);
 
   const quantityNumber = Number.parseInt(quantity, 10);

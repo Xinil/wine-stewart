@@ -156,7 +156,7 @@ export function WineDetailModal({
                     label={`${wine.inStockCount} in stock`}
                     tone={wine.inStockCount > 0 ? "success" : "muted"}
                   />
-                  <Badge label={`Avg ${formatMoney(wine.avgPrice)}`} />
+                  <Badge label={`Cost ${formatMoney(wine.avgPrice)}`} />
                   <Badge label={`Mine ${formatRating(wine.myRating)}`} />
                   <Badge label={`Cellar ${formatRating(wine.sharedAvgRating)}`} />
                 </Row>

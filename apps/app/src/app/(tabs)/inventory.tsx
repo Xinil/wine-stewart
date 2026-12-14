@@ -327,27 +327,30 @@ export default function InventoryScreen() {
           <HeaderCell
             label="Vintage"
             width={78}
+            align="right"
             active={sortKey === "vintage"}
             onPress={() => selectSort("vintage")}
           />
-          <HeaderCell label="Qty" width={56} active={sortKey === "qty"} onPress={() => selectSort("qty")} />
           <HeaderCell
-            label="Avg"
+            label="Qty"
+            width={56}
+            align="right"
+            active={sortKey === "qty"}
+            onPress={() => selectSort("qty")}
+          />
+          <HeaderCell
+            label="Cost"
             width={90}
+            align="right"
             active={sortKey === "avgPrice"}
             onPress={() => selectSort("avgPrice")}
           />
           <HeaderCell
             label="Mine"
             width={64}
+            align="right"
             active={sortKey === "myRating"}
             onPress={() => selectSort("myRating")}
-          />
-          <HeaderCell
-            label="Shared"
-            width={76}
-            active={sortKey === "sharedAvgRating"}
-            onPress={() => selectSort("sharedAvgRating")}
           />
           <View style={styles.slotsCell}>
             <Text style={styles.tableHeaderLabel}>Slots</Text>
@@ -397,16 +400,24 @@ function HeaderCell({
   label,
   width,
   active,
+  align = "left",
   onPress,
 }: {
   label: string;
   width: number;
   active: boolean;
+  align?: "left" | "right";
   onPress: () => void;
 }) {
   return (
     <Pressable style={{ width }} onPress={onPress}>
-      <Text style={[styles.tableHeaderLabel, active ? styles.tableHeaderActive : null]}>
+      <Text
+        style={[
+          styles.tableHeaderLabel,
+          align === "right" ? styles.alignRight : null,
+          active ? styles.tableHeaderActive : null,
+        ]}
+      >
         {label}
         {active ? " ⇅" : ""}
       </Text>
@@ -414,8 +425,20 @@ function HeaderCell({
   );
 }
 
-function Cell({ children, width }: { children: ReactNode; width: number }) {
-  return <Text style={[styles.cell, { width }]}>{children}</Text>;
+function Cell({
+  children,
+  width,
+  align = "left",
+}: {
+  children: ReactNode;
+  width: number;
+  align?: "left" | "right";
+}) {
+  return (
+    <Text style={[styles.cell, align === "right" ? styles.alignRight : null, { width }]}>
+      {children}
+    </Text>
+  );
 }
 
 function DesktopRow({
@@ -441,11 +464,18 @@ function DesktopRow({
           {[wine.varietal, wine.region, wine.country].filter(Boolean).join(" · ")}
         </Muted>
       </View>
-      <Cell width={78}>{wine.vintage ?? "—"}</Cell>
-      <Cell width={56}>{String(quantityFor(wine, status))}</Cell>
-      <Cell width={90}>{formatMoney(wine.avgPrice)}</Cell>
-      <Cell width={64}>{formatRating(wine.myRating)}</Cell>
-      <Cell width={76}>{formatRating(wine.sharedAvgRating)}</Cell>
+      <Cell width={78} align="right">
+        {wine.vintage ?? "—"}
+      </Cell>
+      <Cell width={56} align="right">
+        {String(quantityFor(wine, status))}
+      </Cell>
+      <Cell width={90} align="right">
+        {formatMoney(wine.avgPrice)}
+      </Cell>
+      <Cell width={64} align="right">
+        {formatRating(wine.myRating)}
+      </Cell>
       <View style={styles.slotsCell}>
         <Row gap={4}>
           {wine.slotBadges.slice(0, 3).map((code) => (
@@ -494,9 +524,8 @@ function MobileCard({
       </Row>
 
       <Row style={styles.mobileFooter} gap={theme.space.md}>
-        <Text style={styles.meta}>Avg {formatMoney(wine.avgPrice)}</Text>
+        <Text style={styles.meta}>Cost {formatMoney(wine.avgPrice)}</Text>
         <Text style={styles.meta}>Mine {formatRating(wine.myRating)}</Text>
-        <Text style={styles.meta}>Shared {formatRating(wine.sharedAvgRating)}</Text>
       </Row>
     </Pressable>
   );
@@ -544,8 +573,10 @@ const styles = StyleSheet.create({
   },
   rowPressed: { opacity: 0.85 },
   nameCell: { flex: 1, minWidth: 200, gap: 2 },
-  slotsCell: { flex: 1, minWidth: 140 },
+  slotsCell: { paddingLeft: theme.space.sm, flex: 1, minWidth: 140 },
   wineName: { color: theme.colors.text, fontSize: theme.font.sm, fontWeight: "600" },
+  alignRight: { textAlign: "right", width: "100%" },
+  // keeps a right-aligned number from touching the next column
   cell: {
     color: theme.colors.text,
     fontSize: theme.font.sm,

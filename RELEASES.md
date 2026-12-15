@@ -1,0 +1,16 @@
+# Releases
+
+Wine Stewart is versioned as `major.minor.patch-beta.N`, and each beta carries a display name:
+
+| Display name | Version | Notes |
+| --- | --- | --- |
+| Beta 14 | `0.14.0-beta.14` | Instance admin area and cellar handover with owner links; shareable invite links plus invite history; search everywhere (space-insensitive slot codes, producer/varietal suggestions, wine search inside the consume modal); consume-from-modal pre-selects the bottle you pressed; Settings/import/danger tooling; desktop-drawer and mobile-sheet parity with Playwright coverage at both viewports. |
+
+## Rules
+
+- Bump the beta number (`beta.N`) for every user-facing build; bump the minor version when a set of
+  features lands together.
+- `apps/app/app.json` `expo.version` and every workspace `package.json` `version` move together.
+- Tag the release commit `v<version>` and keep the table above in sync, so a running instance can be
+  matched to a build at a glance.
+- `Settings` shows the current display name next to the licence line.

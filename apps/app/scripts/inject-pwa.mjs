@@ -24,10 +24,13 @@ const tags = [
   `<meta name="mobile-web-app-capable" content="yes"/>`,
   `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>`,
   `<meta name="apple-mobile-web-app-title" content="Wine Stewart"/>`,
-  `<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png"/>`,
-  `<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png"/>`,
-  `<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png"/>`,
-  `<link rel="shortcut icon" href="/icons/favicon.ico"/>`,
+  // iOS Safari only asks for /apple-touch-icon.png, so serve it from the root; ?v=2 busts the
+  // cached icon from older builds.
+  `<link rel="icon" type="image/x-icon" href="/favicon.ico?v=2"/>`,
+  `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"/>`,
+  `<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=2"/>`,
+  `<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=2"/>`,
+  `<link rel="shortcut icon" href="/favicon.ico?v=2"/>`,
 ].join("\n    ");
 
 let html = await readFile(indexPath, "utf8");

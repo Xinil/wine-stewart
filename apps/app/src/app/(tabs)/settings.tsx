@@ -114,7 +114,7 @@ export default function SettingsScreen() {
 
       {/* AGPL section 13: network users get an offer of the corresponding source. */}
       <View style={styles.license}>
-        <Muted>Wine Stewart · AGPL-3.0-or-later</Muted>
+        <Muted>Wine Stewart · Beta 14 · AGPL-3.0-or-later</Muted>
         <Link href="https://github.com/Xinil/wine-stewart" style={styles.licenseLink}>
           Source code
         </Link>

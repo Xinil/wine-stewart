@@ -28,11 +28,13 @@ import {
   useUpdatePurchase,
   useUpdateWine,
   useWineDetail,
+  useWines,
 } from "../lib/queries";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { CountryField } from "./country-field";
 import { DateField } from "./date-field";
+import { SuggestField } from "./suggest-field";
 import {
   ConsumeDetails,
   consumePayload,
@@ -76,6 +78,17 @@ export function WineDetailModal({
   const canManage = activeMembership?.role === "owner" || activeMembership?.role === "editor";
   const detail = useWineDetail(wineId);
   const [movingBottleId, setMovingBottleId] = useState<string | null>(null);
+  // Bottle chosen from the "Bottles in stock" list opens the consume panel already on that bottle.
+  const [consumePreset, setConsumePreset] = useState<string | null>(null);
+  const winesQuery = useWines();
+  const producerOptions = useMemo(
+    () => Array.from(new Set((winesQuery.data ?? []).map((entry) => entry.producer).filter(Boolean))),
+    [winesQuery.data]
+  );
+  const varietalOptions = useMemo(
+    () => Array.from(new Set((winesQuery.data ?? []).map((entry) => entry.varietal).filter(Boolean))),
+    [winesQuery.data]
+  );
   const [panel, setPanel] = useState<"consume" | "edit" | null>(null);
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -165,7 +178,10 @@ export function WineDetailModal({
                   <Row gap={theme.space.sm}>
                     <Button
                       label={panel === "consume" ? "Cancel consume" : "Consume bottle"}
-                      onPress={() => togglePanel("consume")}
+                      onPress={() => {
+                        setConsumePreset(null);
+                        togglePanel("consume");
+                      }}
                       disabled={activeBottles.length === 0}
                     />
                     <Button
@@ -178,15 +194,22 @@ export function WineDetailModal({
 
                 {panel === "consume" && activeBottles.length > 0 ? (
                   <ConsumePanel
+                    key={`consume-${consumePreset ?? "first"}`}
                     wine={wine}
                     bottles={activeBottles}
+                    initialBottleId={consumePreset ?? undefined}
                     onLogged={setNotice}
                     onDone={() => setPanel(null)}
                   />
                 ) : null}
 
                 {panel === "edit" ? (
-                  <WineEditPanel wine={wine} onDone={() => setPanel(null)} />
+                  <WineEditPanel
+                    wine={wine}
+                    producerOptions={producerOptions}
+                    varietalOptions={varietalOptions}
+                    onDone={() => setPanel(null)}
+                  />
                 ) : null}
 
                 <Card title={`Bottles in stock (${activeBottles.length})`}>
@@ -194,7 +217,7 @@ export function WineDetailModal({
                     <Muted>No bottles in stock right now.</Muted>
                   ) : (
                     activeBottles.map((bottle) => (
-                      <View key={bottle.id} style={styles.bottleBlock}>
+                      <View key={bottle.id} testID={`bottle-row-${bottle.slotDisplayCode ?? "unplaced"}`} style={styles.bottleBlock}>
                         <View style={styles.rowBetween}>
                           <Row gap={theme.space.sm}>
                             <Badge label={bottle.slotDisplayCode ?? "Unplaced"} tone="accent" />
@@ -216,7 +239,9 @@ export function WineDetailModal({
                               <Button
                                 label="Consume"
                                 variant="ghost"
+                                testID={`consume-bottle-${bottle.id}`}
                                 onPress={() => {
+                                  setConsumePreset(bottle.id);
                                   setPanel("consume");
                                   setMovingBottleId(null);
                                 }}
@@ -315,16 +340,22 @@ export function WineDetailModal({
 function ConsumePanel({
   wine,
   bottles,
+  initialBottleId,
   onDone,
   onLogged,
 }: {
   wine: WineListItem;
   bottles: BottleSummary[];
+  /** Set when the user pressed Consume on a specific bottle row. */
+  initialBottleId?: string;
   onDone: () => void;
   onLogged: (message: string) => void;
 }) {
   const consume = useConsumeBottle();
-  const [bottleId, setBottleId] = useState(bottles[0]?.id ?? "");
+  const preset = initialBottleId && bottles.some((bottle) => bottle.id === initialBottleId)
+    ? initialBottleId
+    : bottles[0]?.id ?? "";
+  const [bottleId, setBottleId] = useState(preset);
   const [draft, setDraft] = useState<ConsumeDraft>(createConsumeDraft);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -380,6 +411,7 @@ function ConsumePanel({
       <Row gap={theme.space.sm}>
         <Button
           label={consume.isPending ? "Saving…" : "Consume"}
+          testID="consume-submit"
           loading={consume.isPending}
           disabled={!bottleId}
           onPress={submit}
@@ -390,7 +422,17 @@ function ConsumePanel({
   );
 }
 
-function WineEditPanel({ wine, onDone }: { wine: WineListItem; onDone: () => void }) {
+function WineEditPanel({
+  wine,
+  producerOptions,
+  varietalOptions,
+  onDone,
+}: {
+  wine: WineListItem;
+  producerOptions: string[];
+  varietalOptions: string[];
+  onDone: () => void;
+}) {
   const update = useUpdateWine(wine.id);
   const [producer, setProducer] = useState(wine.producer);
   const [name, setName] = useState(wine.name);
@@ -429,11 +471,13 @@ function WineEditPanel({ wine, onDone }: { wine: WineListItem; onDone: () => voi
   return (
     <Card title="Edit wine details">
       <Row gap={theme.space.sm}>
-        <TextField
+        <SuggestField
           label="Producer"
           value={producer}
           onChangeText={setProducer}
+          options={producerOptions}
           style={styles.flex}
+          testID="edit-producer-field"
         />
         <TextField label="Wine name" value={name} onChangeText={setName} style={styles.flex} />
       </Row>
@@ -445,11 +489,13 @@ function WineEditPanel({ wine, onDone }: { wine: WineListItem; onDone: () => voi
           keyboardType="number-pad"
           style={styles.narrow}
         />
-        <TextField
+        <SuggestField
           label="Varietal"
           value={varietal}
           onChangeText={setVarietal}
+          options={varietalOptions}
           style={styles.flex}
+          testID="edit-varietal-field"
         />
       </Row>
 

@@ -4,6 +4,7 @@ type Seed = {
   token: string;
   inventoryId: string;
   wineName: string;
+  wineId: string;
   slotCode: string;
   apiBase: string;
 };
@@ -77,6 +78,7 @@ async function seedCellar(request: APIRequestContext, baseURL: string): Promise<
   });
   expect(added.ok(), "seed wine").toBeTruthy();
   const addedBody = (await added.json()) as {
+    wine: { id: string };
     bottles: { id: string }[];
   };
 
@@ -112,6 +114,7 @@ async function seedCellar(request: APIRequestContext, baseURL: string): Promise<
     token: token as string,
     inventoryId: inventoryId as string,
     wineName,
+    wineId: addedBody.wine.id,
     slotCode: `${prefix} A 1`,
     apiBase: `${baseURL}/api`,
   };
@@ -280,6 +283,70 @@ async function expectInventoryTableChrome(page: Page) {
   await expect(page.getByTestId("data-actions")).toBeVisible();
 }
 
+
+async function expectConsumePreset(
+  context: BrowserContext,
+  page: Page,
+  request: APIRequestContext
+) {
+  await openSeededSession(context, page);
+
+  // A second, unplaced bottle so there are two in-stock bottles and we can target one by id.
+  const extra = await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: { wineId: seed.wineId, pricePerBottle: 12, quantityBought: 1, slotDisplayCodes: [] },
+  });
+  const extraBody = (await extra.json()) as { bottles: { id: string }[] };
+  const bottleId = extraBody.bottles[0].id;
+
+  await page.goto("/inventory");
+  await page.getByText(seed.wineName, { exact: false }).first().click();
+  await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
+
+  await page.getByTestId(`consume-bottle-${bottleId}`).click();
+  await page.getByTestId("consume-submit").click();
+
+  // The bottle we pressed Consume on is the one that got consumed.
+  await expect
+    .poll(async () => {
+      const response = await request.get(
+        `${seed.apiBase}/inventories/${seed.inventoryId}/wines/${seed.wineId}`,
+        { headers: { Authorization: `Bearer ${seed.token}` } }
+      );
+      const body = (await response.json()) as { bottles: { id: string; status: string }[] };
+      return body.bottles.find((bottle) => bottle.id === bottleId)?.status;
+    })
+    .toBe("consumed");
+}
+
+async function expectEditProducerSuggestions(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/inventory");
+  await page.getByText(seed.wineName, { exact: false }).first().click();
+  await page.getByRole("button", { name: "Edit details" }).click();
+
+  const producer = page.getByTestId("edit-producer-field");
+  await producer.fill("E2E Pro");
+  await page.getByRole("button", { name: "E2E Producer", exact: true }).click();
+  await expect(producer).toHaveValue("E2E Producer");
+}
+
+async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
+  await page.goto("/login");
+  const links = await page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="shortcut icon"]')
+    ).map((link) => link.getAttribute("href") ?? "")
+  );
+  // iOS asks for the root apple-touch-icon; the version query busts its icon cache.
+  expect(links).toContain("/apple-touch-icon.png?v=2");
+  expect(links.some((href) => href.startsWith("/favicon.ico?v=2"))).toBe(true);
+
+  await openSeededSession(context, page);
+  await page.goto("/settings");
+  await expect(page.getByText(/Beta 14/)).toBeVisible();
+}
+
 async function openWineModal(page: Page) {
   await page
     .getByRole("button")
@@ -326,6 +393,18 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("pre-selects the bottle you pressed Consume on", async ({ context, page, request }) => {
+    await expectConsumePreset(context, page, request);
+  });
+
+  test("suggests producers when editing a wine", async ({ context, page }) => {
+    await expectEditProducerSuggestions(context, page);
+  });
+
+  test("serves the beta favicons and version", async ({ context, page }) => {
+    await expectReleaseAndIcons(context, page);
   });
 
   test("suggests existing producers and varietals", async ({ context, page }) => {
@@ -465,6 +544,18 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("pre-selects the bottle you pressed Consume on", async ({ context, page, request }) => {
+    await expectConsumePreset(context, page, request);
+  });
+
+  test("suggests producers when editing a wine", async ({ context, page }) => {
+    await expectEditProducerSuggestions(context, page);
+  });
+
+  test("serves the beta favicons and version", async ({ context, page }) => {
+    await expectReleaseAndIcons(context, page);
+  });
 
   test("suggests existing producers and varietals", async ({ context, page }) => {
     await expectProducerSuggestions(context, page);

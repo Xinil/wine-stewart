@@ -307,6 +307,23 @@ export interface InviteDetails {
   path: string;
 }
 
+export interface ApiTokenInfo {
+  exists: boolean;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+}
+
+export interface IssueApiTokenResponse {
+  token: string;
+  info: ApiTokenInfo;
+}
+
+export interface ExtCellarInfo {
+  inventory: { id: string; name: string };
+  counts: { wines: number; bottles: number; inStock: number };
+  endpoints: string[];
+}
+
 export interface InviteHistoryItem {
   token: string;
   email: string | null;

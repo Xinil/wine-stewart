@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { DangerZone } from "../../components/danger-zone";
 import { InvitePanel } from "../../components/invite-panel";
+import { ApiAccessPanel } from "../../components/api-access-panel";
 import { ServerUrlModal } from "../../components/server-url-modal";
 import { StorageUnitBuilder } from "../../components/storage-unit-builder";
 import {
@@ -107,6 +108,7 @@ export default function SettingsScreen() {
       )}
 
       <InvitePanel />
+      <ApiAccessPanel />
 
       {activeMembership?.role === "owner" ? (
         <DangerZone inventoryName={activeMembership.inventoryName} />
@@ -114,7 +116,7 @@ export default function SettingsScreen() {
 
       {/* AGPL section 13: network users get an offer of the corresponding source. */}
       <View style={styles.license}>
-        <Muted>Wine Stewart · Beta 14 · AGPL-3.0-or-later</Muted>
+        <Muted>Wine Stewart · Beta 15 · AGPL-3.0-or-later</Muted>
         <Link href="https://github.com/Xinil/wine-stewart" style={styles.licenseLink}>
           Source code
         </Link>

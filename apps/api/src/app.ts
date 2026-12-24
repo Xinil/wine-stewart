@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { invitesRouter } from "./routes/invites.js";
 import { adminRouter } from "./routes/admin.js";
+import { extRouter } from "./routes/ext.js";
 import { inventoriesRouter } from "./routes/inventories.js";
 
 /**
@@ -47,6 +48,8 @@ export function createApp(): Express {
   api.use("/auth", authRouter);
   api.use("/invites", invitesRouter);
   api.use("/admin", adminRouter);
+  // External, token-authenticated surface for agents/scripts (one token per cellar).
+  api.use("/ext", extRouter);
   api.use("/inventories", inventoriesRouter);
 
   app.use("/api", api);

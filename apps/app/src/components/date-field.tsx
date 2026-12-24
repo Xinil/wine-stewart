@@ -31,6 +31,11 @@ span.flatpickr-weekday{color:${theme.colors.muted};font-size:10px;font-weight:70
 .flatpickr-day.selected{background:${theme.colors.accent};color:${theme.colors.accentText};font-weight:700}
 .flatpickr-day.flatpickr-disabled{color:${theme.colors.muted};opacity:.35;cursor:not-allowed}
 .flatpickr-day.prevMonthDay,.flatpickr-day.nextMonthDay{color:${theme.colors.muted};opacity:.4}
+.ws-picker-footer{display:flex;justify-content:flex-end;margin-top:6px;padding-top:6px;
+  border-top:1px solid ${theme.colors.border}}
+.ws-now-button{background:${theme.colors.accent};color:${theme.colors.accentText};border:0;
+  border-radius:8px;padding:6px 16px;font-size:13px;font-weight:700;cursor:pointer}
+.ws-now-button:hover{opacity:.9}
 `;
 
 function ensureStyles() {
@@ -106,6 +111,27 @@ export function DateField({
         maxDate: maxDate ?? undefined,
         onChange: (_dates, dateStr) => {
           if (dateStr) onChange(dateStr);
+        },
+        // "Now" lives inside the calendar instead of as a separate button next to the field.
+        onReady: (_dates, _str, fp) => {
+          const format = withTime ? "Y-m-d H:i" : "Y-m-d";
+          const footer = document.createElement("div");
+          footer.className = "ws-picker-footer";
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ws-now-button";
+          button.textContent = "Now";
+          button.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const now = new Date();
+            const stamp = fp.formatDate(now, format);
+            fp.setDate(now, false);
+            onChange(stamp);
+            fp.close();
+          });
+          footer.appendChild(button);
+          fp.calendarContainer.appendChild(footer);
         },
         // onClose also picks up the value: some flatpickr paths write the input only on close.
         onClose: () => {

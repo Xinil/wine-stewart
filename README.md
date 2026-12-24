@@ -86,6 +86,29 @@ same inventory. `planStorageSlots()` in `@wine-stewart/shared` produces the same
 Consuming by `slotDisplayCode` returns `409 AMBIGUOUS_SLOT` with a `candidates` array when the slot
 holds more than one in-stock bottle; retry with one of those `bottleId` values.
 
+## External API (agent access)
+
+Each cellar can mint one long-lived bearer token in **Settings → API access**. It reaches that cellar
+only, so a local LLM agent or script can add and read inventory without a login:
+
+```
+curl -s http://<host>:4000/api/ext/ -H "Authorization: Bearer ws_..."
+curl -s -X POST http://<host>:4000/api/ext/wines -H "Authorization: Bearer ws_..." \
+  -H "Content-Type: application/json" \
+  -d '{"producer":"Château X","name":"Cuvée Y","vintage":2020,"color":"red","varietal":"Merlot"}'
+curl -s -X POST http://<host>:4000/api/ext/bottles -H "Authorization: Bearer ws_..." \
+  -H "Content-Type: application/json" \
+  -d '{"newWine":{"producer":"Château X","name":"Cuvée Y","vintage":2020,"color":"red","varietal":"Merlot"},"quantityBought":6,"pricePerBottle":24}'
+```
+
+Endpoints: `GET /` (cellar info + discovery), `GET|POST /wines`, `GET|PATCH /wines/:id`,
+`POST /bottles`, `GET /storage-units`.
+
+Wine identity is `producer + name + vintage`, compared case- and whitespace-insensitively. Posting a
+wine that already exists returns it with `created: false`; posting bottles with a matching `newWine`
+attaches them to the existing wine instead of creating a duplicate. Tokens are stored hashed, can be
+rotated, and revoking one takes effect immediately.
+
 ## Deployment
 
 The repo ships a multi-stage `Dockerfile` that builds the shared package, the API and the Expo Web

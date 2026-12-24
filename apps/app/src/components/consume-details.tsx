@@ -1,7 +1,7 @@
 import { View, StyleSheet } from "react-native";
 import type { RemovalReason } from "@wine-stewart/shared";
 import { DateField } from "./date-field";
-import { Button, Chip, Row, SectionTitle, TextField } from "./ui";
+import { Chip, Row, SectionTitle, TextField } from "./ui";
 import { theme } from "../theme";
 
 const REASONS: { value: RemovalReason; label: string }[] = [
@@ -106,7 +106,6 @@ export function ConsumeDetails({
         withTime
         hint="Defaults to now — set it if you opened the bottle earlier."
       />
-      <Button label="Use now" variant="ghost" onPress={() => onChange({ when: nowLocal() })} />
     </View>
   );
 }

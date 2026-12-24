@@ -66,6 +66,10 @@ export const inventories = pgTable("inventories", {
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  /** SHA-256 of the cellar's long-lived API token; the plaintext is only shown once at issue time. */
+  apiTokenHash: text("api_token_hash"),
+  apiTokenCreatedAt: timestamp("api_token_created_at", { withTimezone: true }),
+  apiTokenLastUsedAt: timestamp("api_token_last_used_at", { withTimezone: true }),
 });
 
 export const inventoryMembers = pgTable(

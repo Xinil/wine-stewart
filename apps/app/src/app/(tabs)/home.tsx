@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import type { ActivityItem } from "@wine-stewart/shared";
 import { QuickAddModal } from "../../components/quick-add-modal";
 import { QuickConsumeModal } from "../../components/quick-consume-modal";
+import { RatingModal } from "../../components/rating-modal";
 import {
   Badge,
   Banner,
@@ -51,6 +52,7 @@ export default function HomeScreen() {
   const summary = useSummary();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickConsumeOpen, setQuickConsumeOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
   const canManageBottles =
@@ -114,9 +116,10 @@ export default function HomeScreen() {
 
       {/* Quick actions stay hidden for viewers, who cannot move stock. */}
       {canManageBottles ? (
-        <Row gap={theme.space.sm}>
+        <Row gap={theme.space.sm} style={styles.quickActions}>
           <Button label="+ Add Wine" onPress={() => setQuickAddOpen(true)} />
           <Button label="Consume Bottle" variant="secondary" onPress={() => setQuickConsumeOpen(true)} />
+          <Button label="Rate a wine" variant="secondary" onPress={() => setRatingOpen(true)} />
         </Row>
       ) : null}
 
@@ -226,11 +229,13 @@ export default function HomeScreen() {
 
       <QuickAddModal visible={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
       <QuickConsumeModal visible={quickConsumeOpen} onClose={() => setQuickConsumeOpen(false)} />
+      <RatingModal visible={ratingOpen} onClose={() => setRatingOpen(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  quickActions: { flexWrap: "wrap" },
   heading: { gap: theme.space.xs, paddingTop: theme.space.sm },
   stats: { alignItems: "stretch" },
   statCard: { flexGrow: 1, flexBasis: 200 },

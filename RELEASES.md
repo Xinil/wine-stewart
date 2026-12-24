@@ -4,6 +4,7 @@ Wine Stewart is versioned as `major.minor.patch-beta.N`, and each beta carries a
 
 | Display name | Version | Notes |
 | --- | --- | --- |
+| Beta 15 | `0.15.0-beta.15` | Per-cellar API tokens and the `/api/ext` agent surface (find-or-create wines, bottle intake, storage discovery); "Rate a wine" on Home for stock-free ratings including consumed bottles; date picker "Now" moved inside the calendar popup. |
 | Beta 14 | `0.14.0-beta.14` | Instance admin area and cellar handover with owner links; shareable invite links plus invite history; search everywhere (space-insensitive slot codes, producer/varietal suggestions, wine search inside the consume modal); consume-from-modal pre-selects the bottle you pressed; Settings/import/danger tooling; desktop-drawer and mobile-sheet parity with Playwright coverage at both viewports. |
 
 ## Rules

@@ -128,7 +128,8 @@ async function openSeededSession(context: BrowserContext, page: Page) {
   }, seed);
 
   await page.goto("/inventory");
-  await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
+  // The shell, not a specific row: the list is virtualised, so a large cellar may not render it.
+  await expect(page.getByTestId("side-rail").or(page.getByTestId("bottom-bar"))).toBeVisible();
 }
 
 
@@ -299,9 +300,7 @@ async function expectConsumePreset(
   const extraBody = (await extra.json()) as { bottles: { id: string }[] };
   const bottleId = extraBody.bottles[0].id;
 
-  await page.goto("/inventory");
-  await page.getByText(seed.wineName, { exact: false }).first().click();
-  await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
+  await openSeededWine(page);
 
   await page.getByTestId(`consume-bottle-${bottleId}`).click();
   await page.getByTestId("consume-submit").click();
@@ -321,8 +320,7 @@ async function expectConsumePreset(
 
 async function expectEditProducerSuggestions(context: BrowserContext, page: Page) {
   await openSeededSession(context, page);
-  await page.goto("/inventory");
-  await page.getByText(seed.wineName, { exact: false }).first().click();
+  await openSeededWine(page);
   await page.getByRole("button", { name: "Edit details" }).click();
 
   const producer = page.getByTestId("edit-producer-field");
@@ -344,10 +342,55 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
 
   await openSeededSession(context, page);
   await page.goto("/settings");
-  await expect(page.getByText(/Beta 14/)).toBeVisible();
+  await expect(page.getByText(/Beta 15/)).toBeVisible();
+}
+
+
+async function expectRateWine(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Rate a wine" }).click();
+
+  await page.getByTestId("rating-wine-search").fill(seed.wineName);
+  await page.getByTestId("rating-wine-result").first().click();
+  await page.getByRole("button", { name: "9", exact: true }).click();
+  await page.getByTestId("save-rating").click();
+
+  await expect(page.getByText(/Rated .* 9\/10/)).toBeVisible();
+}
+
+async function expectApiToken(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/settings");
+  await page.getByTestId("issue-api-token").click();
+  await expect(page.getByTestId("api-token-value")).toHaveText(/^ws_/);
+}
+
+async function expectDateNow(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Consume Bottle" }).first().click();
+
+  await page.getByLabel("Pick When").click();
+  await page.getByRole("button", { name: "Now", exact: true }).click();
+  await expect(page.getByPlaceholder("YYYY-MM-DD HH:mm")).toHaveValue(
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
+  );
+}
+
+
+async function openSeededWine(page: Page) {
+  await page.goto("/inventory");
+  await page.getByPlaceholder(/Producer, wine, varietal, region or slot code/).fill(seed.wineName);
+  await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
+  await page.getByText(seed.wineName, { exact: false }).first().click();
+  await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
 }
 
 async function openWineModal(page: Page) {
+  // Filter first: the list is virtualised, so with a big cellar the seeded row may not be rendered.
+  await page.getByPlaceholder(/Producer, wine, varietal, region or slot code/).fill(seed.wineName);
+  await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
   await page
     .getByRole("button")
     .filter({ hasText: seed.wineName })
@@ -393,6 +436,18 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("rates an existing wine from home", async ({ context, page }) => {
+    await expectRateWine(context, page);
+  });
+
+  test("generates a cellar API token", async ({ context, page }) => {
+    await expectApiToken(context, page);
+  });
+
+  test("sets the date picker to now from inside the popup", async ({ context, page }) => {
+    await expectDateNow(context, page);
   });
 
   test("pre-selects the bottle you pressed Consume on", async ({ context, page, request }) => {
@@ -544,6 +599,18 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("rates an existing wine from home", async ({ context, page }) => {
+    await expectRateWine(context, page);
+  });
+
+  test("generates a cellar API token", async ({ context, page }) => {
+    await expectApiToken(context, page);
+  });
+
+  test("sets the date picker to now from inside the popup", async ({ context, page }) => {
+    await expectDateNow(context, page);
+  });
 
   test("pre-selects the bottle you pressed Consume on", async ({ context, page, request }) => {
     await expectConsumePreset(context, page, request);

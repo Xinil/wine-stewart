@@ -14,6 +14,8 @@ import type {
   AdminInventoryListResponse,
   AdminInventorySummary,
   InviteHistoryResponse,
+  ApiTokenInfo,
+  IssueApiTokenResponse,
   CreateStorageUnitInput,
   InventorySummaryResponse,
   MoveBottleResponse,
@@ -322,5 +324,44 @@ export function useCreateInventory() {
       queryClient.invalidateQueries({ queryKey: ["admin-inventories"] });
       await refreshSession();
     },
+  });
+}
+
+export function useApiToken(inventoryId: string | null) {
+  const { apiBaseUrl, token } = useScope();
+
+  return useQuery({
+    queryKey: ["api-token", inventoryId],
+    enabled: Boolean(token && inventoryId),
+    queryFn: () =>
+      apiRequest<ApiTokenInfo>(apiBaseUrl, `/inventories/${inventoryId}/api-token`, { token }),
+  });
+}
+
+export function useIssueApiToken(inventoryId: string | null) {
+  const { apiBaseUrl, token } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<IssueApiTokenResponse>(apiBaseUrl, `/inventories/${inventoryId}/api-token`, {
+        method: "POST",
+        token,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-token", inventoryId] }),
+  });
+}
+
+export function useRevokeApiToken(inventoryId: string | null) {
+  const { apiBaseUrl, token } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<ApiTokenInfo>(apiBaseUrl, `/inventories/${inventoryId}/api-token`, {
+        method: "DELETE",
+        token,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-token", inventoryId] }),
   });
 }

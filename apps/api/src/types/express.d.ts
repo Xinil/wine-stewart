@@ -6,6 +6,8 @@ declare global {
     interface Request {
       user?: AuthedUser;
       membership?: { inventoryId: string; role: MemberRole };
+      /** Set by requireApiToken: the single cellar an external token can reach. */
+      apiInventory?: { id: string; name: string; ownerId: string };
     }
   }
 }

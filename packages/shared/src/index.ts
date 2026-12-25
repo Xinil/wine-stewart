@@ -212,6 +212,13 @@ export const AddPurchaseAndBottlesSchema = z.object({
     path: ["status"],
   });
 
+export const UpdateConsumedBottleSchema = z.object({
+  /** Local ISO date/time; only consumed bottles can be re-dated. */
+  consumedAt: z.string().min(8).max(40),
+  removalReason: RemovalReasonEnum.optional(),
+});
+export type UpdateConsumedBottleInput = z.infer<typeof UpdateConsumedBottleSchema>;
+
 export const MoveBottleSchema = z.object({
   targetSlotDisplayCode: z.string().min(1),
 });

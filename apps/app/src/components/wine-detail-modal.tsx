@@ -29,9 +29,10 @@ import {
   useUpdateWine,
   useWineDetail,
   useWines,
+  useUpdateConsumedBottle,
 } from "../lib/queries";
 import { useIsDesktop } from "../lib/use-responsive";
-import { theme } from "../theme";
+import { modalPanelHeight, theme } from "../theme";
 import { CountryField } from "./country-field";
 import { DateField } from "./date-field";
 import { SuggestField } from "./suggest-field";
@@ -130,7 +131,7 @@ export function WineDetailModal({
           style={[
             styles.panel,
             drawer ? styles.panelDesktop : styles.panelMobile,
-            { height: windowHeight },
+            { height: drawer ? windowHeight : modalPanelHeight(windowHeight) },
           ]}
         >
           <View style={styles.header}>
@@ -304,7 +305,7 @@ export function WineDetailModal({
                     <Muted>Nothing consumed yet.</Muted>
                   ) : (
                     consumedBottles.map((bottle) => (
-                      <ConsumedRow key={bottle.id} bottle={bottle} />
+                      <ConsumedRow key={bottle.id} bottle={bottle} canEdit={canManage} />
                     ))
                   )}
                 </Card>
@@ -626,7 +627,39 @@ function PurchaseEditor({
   );
 }
 
-function ConsumedRow({ bottle }: { bottle: BottleSummary }) {
+function ConsumedRow({ bottle, canEdit }: { bottle: BottleSummary; canEdit: boolean }) {
+  const update = useUpdateConsumedBottle();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const localDate = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString("en-CA") : "";
+  const localTime = (iso: string | null) =>
+    iso ? new Date(iso).toTimeString().slice(0, 5) : "12:00";
+
+  const [date, setDate] = useState(localDate(bottle.consumedAt));
+
+  const startEditing = () => {
+    setDate(localDate(bottle.consumedAt));
+    setError(null);
+    setEditing(true);
+  };
+
+  const save = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError("Pick a date in YYYY-MM-DD form.");
+      return;
+    }
+    setError(null);
+    update.mutate(
+      { bottleId: bottle.id, consumedAt: `${date}T${localTime(bottle.consumedAt)}:00` },
+      {
+        onSuccess: () => setEditing(false),
+        onError: (err) => setError(errorMessage(err)),
+      }
+    );
+  };
+
   return (
     <View style={styles.listRow}>
       <View style={styles.listText}>
@@ -639,10 +672,36 @@ function ConsumedRow({ bottle }: { bottle: BottleSummary }) {
           {bottle.sizeMl ? ` · ${bottle.sizeMl}ml` : ""}
         </Muted>
         {bottle.occasionNote ? <Muted>{bottle.occasionNote}</Muted> : null}
+
+        {editing ? (
+          <View style={styles.consumeEditRow}>
+            <DateField
+              label="Consumed on"
+              value={date}
+              onChange={setDate}
+              testID="consumed-date-field"
+              style={styles.flex}
+            />
+            <Row gap={theme.space.xs}>
+              <Button
+                label={update.isPending ? "Saving…" : "Save date"}
+                loading={update.isPending}
+                testID="save-consumed-date"
+                onPress={save}
+              />
+              <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
+            </Row>
+            {error ? <Banner message={error} /> : null}
+          </View>
+        ) : null}
       </View>
+      {canEdit && !editing ? (
+        <Button label="Edit date" variant="ghost" testID="edit-consumed-date" onPress={startEditing} />
+      ) : null}
     </View>
   );
 }
+
 
 function ReviewRow({ review, showName }: { review: ReviewSummary; showName: boolean }) {
   return (
@@ -801,6 +860,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: theme.space.sm,
   },
+  consumeEditRow: { gap: theme.space.sm, marginTop: theme.space.sm },
   listRow: {
     flexDirection: "row",
     alignItems: "flex-start",

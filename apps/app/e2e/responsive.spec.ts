@@ -352,7 +352,7 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(background).toBe("rgb(20, 13, 16)");
 
-  await expect(page.getByText(/Beta 16/)).toBeVisible();
+  await expect(page.getByText(/Beta 17/)).toBeVisible();
 }
 
 
@@ -401,6 +401,60 @@ async function openSeededWine(page: Page) {
   await expect(page.getByText(seed.wineName, { exact: false }).first()).toBeVisible();
   await page.getByText(seed.wineName, { exact: false }).first().click();
   await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
+}
+
+
+async function expectModalHeight(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+
+  await page.getByRole("button", { name: "Rate a wine" }).click();
+  const rating = await page.getByTestId("rating-panel").boundingBox();
+  expect(Math.round(rating!.height)).toBe(Math.round(844 * 0.85));
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "+ Add Wine" }).click();
+  const add = await page.getByTestId("quick-add-panel").boundingBox();
+  expect(Math.round(add!.height)).toBe(Math.round(844 * 0.85));
+}
+
+async function expectScrollToTop(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/inventory");
+
+  const list = page.getByTestId("inventory-list");
+  await list.evaluate((el) => {
+    el.scrollTop = 500;
+  });
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+  // Tapping the tab you are already on jumps back to the top.
+  await page.getByRole("link", { name: /Inventory/ }).last().click();
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+}
+
+async function expectEditConsumedDate(context: BrowserContext, page: Page, request: APIRequestContext) {
+  await openSeededSession(context, page);
+  await openSeededWine(page);
+
+  await page.getByTestId("edit-consumed-date").first().click();
+  await page.getByTestId("consumed-date-field").fill("2025-03-04");
+  await page.getByTestId("save-consumed-date").click();
+
+  await expect
+    .poll(async () => {
+      const response = await request.get(
+        `${seed.apiBase}/inventories/${seed.inventoryId}/wines/${seed.wineId}`,
+        { headers: { Authorization: `Bearer ${seed.token}` } }
+      );
+      const body = (await response.json()) as { bottles: { status: string; consumedAt: string | null }[] };
+      return body.bottles
+        .filter((bottle) => bottle.status === "consumed" && bottle.consumedAt)
+        .map((bottle) => new Date(bottle.consumedAt!).toLocaleDateString("en-CA"))
+        .sort()
+        .pop();
+    })
+    .toBe("2025-03-04");
 }
 
 async function openWineModal(page: Page) {
@@ -452,6 +506,14 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("scrolls to the top when tapping the active rail item", async ({ context, page }) => {
+    await expectScrollToTop(context, page);
+  });
+
+  test("re-dates a consumed bottle", async ({ context, page, request }) => {
+    await expectEditConsumedDate(context, page, request);
   });
 
   test("rates an existing wine from home", async ({ context, page }) => {
@@ -616,6 +678,18 @@ test.describe("desktop", () => {
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("opens sheet modals at 85% of the viewport", async ({ context, page }) => {
+    await expectModalHeight(context, page);
+  });
+
+  test("scrolls to the top when tapping the active tab", async ({ context, page }) => {
+    await expectScrollToTop(context, page);
+  });
+
+  test("re-dates a consumed bottle", async ({ context, page, request }) => {
+    await expectEditConsumedDate(context, page, request);
+  });
+
   test("rates an existing wine from home", async ({ context, page }) => {
     await expectRateWine(context, page);
   });
@@ -681,7 +755,7 @@ test.describe("mobile", () => {
     await expect(page.getByTestId("invite-history-active").first()).toBeVisible();
   });
 
-  test("uses the bottom bar and a full-screen sheet for wine details", async ({ page }) => {
+  test("uses the bottom bar and an 85% sheet for wine details", async ({ page }) => {
     await openSeededSession(page.context(), page);
 
     await expect(page.getByTestId("bottom-bar")).toBeVisible();
@@ -693,7 +767,8 @@ test.describe("mobile", () => {
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(388);
     expect(box!.width).toBeLessThanOrEqual(392);
-    expect(box!.height).toBeGreaterThanOrEqual(840);
+    // Sheet modals occupy ~85% of the viewport so the close button stays reachable.
+    expect(Math.round(box!.height)).toBe(Math.round(844 * 0.85));
     expect(box!.x).toBeLessThanOrEqual(1);
 
     await expectScrollableSheet(page, 844);

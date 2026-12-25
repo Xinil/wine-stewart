@@ -60,6 +60,7 @@ export function DateField({
   minDate,
   maxDate,
   withTime = false,
+  testID,
 }: {
   label: string;
   value: string;
@@ -71,6 +72,7 @@ export function DateField({
   maxDate?: string;
   /** Adds an HH:mm picker; values then read "YYYY-MM-DD HH:mm". */
   withTime?: boolean;
+  testID?: string;
 }) {
   const anchorRef = useRef<HTMLElement | null>(null);
 
@@ -158,6 +160,7 @@ export function DateField({
         hint={hint}
         autoCapitalize="none"
         autoCorrect={false}
+        testID={testID}
         style={styles.flex}
       />
       {Platform.OS === "web" ? (

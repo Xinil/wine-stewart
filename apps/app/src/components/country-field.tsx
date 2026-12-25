@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { COUNTRIES } from "@wine-stewart/shared";
 import { Chip, Muted, Row, TextField } from "./ui";
-import { theme } from "../theme";
+import { modalPanelHeight, theme } from "../theme";
 
 /** Country picker: a searchable list over the shared country table, free text still allowed. */
 export function CountryField({
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     maxWidth: 520,
-    maxHeight: "88%",
+    height: "85%",
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
     borderWidth: 1,

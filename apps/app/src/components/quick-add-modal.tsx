@@ -25,7 +25,7 @@ import { CountryField } from "./country-field";
 import { SuggestField } from "./suggest-field";
 import { DateField } from "./date-field";
 import { useIsDesktop } from "../lib/use-responsive";
-import { theme } from "../theme";
+import { modalPanelHeight, theme } from "../theme";
 import {
   Badge,
   Banner,
@@ -258,7 +258,14 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
-        <View testID="quick-add-panel" style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
+        <View
+          testID="quick-add-panel"
+          style={[
+            styles.panel,
+            isDesktop ? styles.panelDesktop : styles.panelMobile,
+            isDesktop ? null : { height: modalPanelHeight(windowHeight) },
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>{activeMembership?.inventoryName ?? "Cellar"}</SectionTitle>
@@ -643,7 +650,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   panelDesktop: { maxWidth: 620 },
-  panelMobile: { maxWidth: "100%" },
+  panelMobile: { maxWidth: "100%", height: "85%" },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",

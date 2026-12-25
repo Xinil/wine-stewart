@@ -18,4 +18,8 @@ export const theme = {
   font: { xs: 12, sm: 14, md: 16, lg: 20, xl: 26, xxl: 34 },
 } as const;
 
+/** Every sheet-style modal occupies this share of the viewport on mobile. */
+export const MODAL_HEIGHT_RATIO = 0.85;
+export const modalPanelHeight = (windowHeight: number) => Math.round(windowHeight * MODAL_HEIGHT_RATIO);
+
 export const breakpoints = { desktop: 768, wide: 1100 } as const;

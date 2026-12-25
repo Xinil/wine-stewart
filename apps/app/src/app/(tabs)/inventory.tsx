@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -34,6 +34,8 @@ import { useAuth } from "../../lib/auth-context";
 import { formatMoney, formatRating, wineLabel } from "../../lib/format";
 import { useStorageUnits, useWines } from "../../lib/queries";
 import { useIsDesktop } from "../../lib/use-responsive";
+import { registerScrollToTop } from "../../lib/scroll-registry";
+import { usePathname } from "expo-router";
 import {
   COLOR_OPTIONS,
   SORT_OPTIONS,
@@ -69,6 +71,15 @@ export default function InventoryScreen() {
   const [exportNote, setExportNote] = useState<string | null>(null);
 
   const canWrite = activeMembership ? activeMembership.role !== "viewer" : false;
+
+  const listRef = useRef<FlatList<WineListItem>>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    return registerScrollToTop(pathname, () => {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+  }, [pathname]);
 
   const exportCsv = async () => {
     if (!token || !activeMembership) return;
@@ -188,7 +199,6 @@ export default function InventoryScreen() {
   }
 
   const statusLabel = STATUS_OPTIONS.find((option) => option.value === status)?.label ?? "";
-
   const header = (
     <View style={styles.header}>
       <View style={styles.heading}>
@@ -347,6 +357,8 @@ export default function InventoryScreen() {
   return (
     <Screen scroll={false}>
       <FlatList
+        ref={listRef}
+        testID="inventory-list"
         data={visible}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) =>

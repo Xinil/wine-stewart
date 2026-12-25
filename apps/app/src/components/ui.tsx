@@ -1,4 +1,6 @@
-import { useRef, type ComponentRef, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import { usePathname } from "expo-router";
+import { registerScrollToTop } from "../lib/scroll-registry";
 import {
   ActivityIndicator,
   Modal,
@@ -26,6 +28,16 @@ export function Screen({
   scroll?: boolean;
   maxWidth?: number;
 }) {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!scroll) return;
+    return registerScrollToTop(pathname, () => {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+  }, [pathname, scroll]);
+
   const inner = (
     <View style={[styles.screenInner, scroll ? null : styles.screenInnerFill, { maxWidth }]}>
       {children}
@@ -36,6 +48,8 @@ export function Screen({
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
+          testID="screen-scroll"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >

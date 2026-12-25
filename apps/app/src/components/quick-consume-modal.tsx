@@ -15,7 +15,7 @@ import { formatDate, wineLabel } from "../lib/format";
 import { useConsumeBottle, useStorageUnits, useWines } from "../lib/queries";
 import { searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
-import { theme } from "../theme";
+import { modalPanelHeight, theme } from "../theme";
 import { Badge, Banner, Body, Button, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
 import {
   ConsumeDetails,
@@ -139,7 +139,13 @@ export function QuickConsumeModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
-        <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile]}>
+        <View
+          style={[
+            styles.panel,
+            isDesktop ? styles.panelDesktop : styles.panelMobile,
+            isDesktop ? null : { height: modalPanelHeight(windowHeight) },
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>{activeMembership?.inventoryName ?? "Cellar"}</SectionTitle>
@@ -336,7 +342,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   panelDesktop: { maxWidth: 560 },
-  panelMobile: { maxWidth: "100%" },
+  panelMobile: { maxWidth: "100%", height: "85%" },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",

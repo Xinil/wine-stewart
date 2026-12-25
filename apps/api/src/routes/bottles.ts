@@ -3,6 +3,7 @@ import {
   AddPurchaseAndBottlesSchema,
   ConsumeBottleSchema,
   MoveBottleSchema,
+  UpdateConsumedBottleSchema,
 } from "@wine-stewart/shared";
 import { currentUser, requireAuth } from "../middleware/require-auth.js";
 import {
@@ -13,7 +14,7 @@ import {
 import { uuidParam } from "../http/params.js";
 import { bodyOf, validateBody } from "../http/validate.js";
 import { addBottles } from "../services/wines.js";
-import { consumeBottle, moveBottle } from "../services/bottles.js";
+import { consumeBottle, moveBottle, updateConsumedBottle } from "../services/bottles.js";
 
 export const bottlesRouter: ExpressRouter = Router({ mergeParams: true });
 
@@ -55,6 +56,23 @@ bottlesRouter.post(
     const user = currentUser(req);
     const input = bodyOf(req, ConsumeBottleSchema);
     const result = await consumeBottle(inventoryIdFromRequest(req), user.id, input);
+    res.status(200).json(result);
+  }
+);
+
+// Re-date a consumed bottle so the history stays chronological.
+bottlesRouter.patch(
+  "/:bottleId",
+  requireAuth,
+  requireInventoryRole(...INVENTORY_WRITE_ROLES),
+  validateBody(UpdateConsumedBottleSchema),
+  async (req, res) => {
+    const input = bodyOf(req, UpdateConsumedBottleSchema);
+    const result = await updateConsumedBottle(
+      inventoryIdFromRequest(req),
+      uuidParam(req, "bottleId"),
+      input
+    );
     res.status(200).json(result);
   }
 );

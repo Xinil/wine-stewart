@@ -6,6 +6,8 @@ import type {
   MoveBottleInput,
   MoveBottleResponse,
   ReviewSummary,
+  UpdateConsumedBottleInput,
+  BottleSummary,
 } from "@wine-stewart/shared";
 import { db } from "../db/index.js";
 import { bottles, reviews, users, wines } from "../db/schema.js";
@@ -196,5 +198,58 @@ export async function consumeBottle(
       bottle: toBottleSummary({ ...consumed, slotDisplayCode: null, consumedByName }),
       review,
     };
+  });
+}
+
+/**
+ * Re-date a consumed bottle (and optionally its reason). History sorts by consumedAt, so a wrong
+ * date would otherwise sit in the wrong place forever.
+ */
+export async function updateConsumedBottle(
+  inventoryId: string,
+  bottleId: string,
+  input: UpdateConsumedBottleInput
+): Promise<BottleSummary> {
+  const rows = await db
+    .select()
+    .from(bottles)
+    .where(and(eq(bottles.id, bottleId), eq(bottles.inventoryId, inventoryId)))
+    .limit(1);
+
+  const bottle = rows[0];
+  if (!bottle) throw ApiError.notFound("Bottle not found in this inventory", "BOTTLE_NOT_FOUND");
+  if (bottle.status !== "consumed") {
+    throw ApiError.conflict(
+      `Bottle is "${bottle.status}"; only consumed bottles can be re-dated`,
+      "BOTTLE_NOT_CONSUMED"
+    );
+  }
+
+  const consumedAt = new Date(input.consumedAt);
+  if (Number.isNaN(consumedAt.getTime())) {
+    throw ApiError.badRequest("consumedAt is not a valid date", "INVALID_DATE");
+  }
+
+  const [updated] = await db
+    .update(bottles)
+    .set({
+      consumedAt,
+      ...(input.removalReason ? { removalReason: input.removalReason } : {}),
+    })
+    .where(eq(bottles.id, bottleId))
+    .returning();
+
+  const consumer = updated.consumedByUserId
+    ? await db
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, updated.consumedByUserId))
+        .limit(1)
+    : [];
+
+  return toBottleSummary({
+    ...updated,
+    slotDisplayCode: null,
+    consumedByName: consumer[0]?.displayName ?? null,
   });
 }

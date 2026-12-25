@@ -6,6 +6,7 @@ import { wineLabel } from "../lib/format";
 import { useSaveReview, useWines } from "../lib/queries";
 import { searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
+import { modalPanelHeight } from "../theme";
 import { theme } from "../theme";
 import { Badge, Banner, Body, Button, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
 
@@ -66,7 +67,14 @@ export function RatingModal({ visible, onClose }: { visible: boolean; onClose: (
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, { width: windowWidth, height: windowHeight }]}>
-        <View style={[styles.panel, isDesktop ? styles.panelDesktop : styles.panelMobile, { height: windowHeight }]}>
+        <View
+          testID="rating-panel"
+          style={[
+            styles.panel,
+            isDesktop ? styles.panelDesktop : styles.panelMobile,
+            isDesktop ? null : { height: modalPanelHeight(windowHeight) },
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerText}>
               <SectionTitle>Cellar</SectionTitle>
@@ -207,7 +215,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   panelDesktop: { maxWidth: 620 },
-  panelMobile: { maxWidth: "100%" },
+  panelMobile: { maxWidth: "100%", height: "85%" },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",

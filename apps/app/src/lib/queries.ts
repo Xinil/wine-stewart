@@ -16,6 +16,7 @@ import type {
   InviteHistoryResponse,
   ApiTokenInfo,
   IssueApiTokenResponse,
+  BottleSummary,
   CreateStorageUnitInput,
   InventorySummaryResponse,
   MoveBottleResponse,
@@ -363,5 +364,23 @@ export function useRevokeApiToken(inventoryId: string | null) {
         token,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["api-token", inventoryId] }),
+  });
+}
+
+export function useUpdateConsumedBottle() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ bottleId, consumedAt }: { bottleId: string; consumedAt: string }) =>
+      apiRequest<BottleSummary>(apiBaseUrl, `/inventories/${inventoryId}/bottles/${bottleId}`, {
+        method: "PATCH",
+        body: { consumedAt },
+        token,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["wine-detail"] });
+      invalidateCellar(queryClient, inventoryId);
+    },
   });
 }

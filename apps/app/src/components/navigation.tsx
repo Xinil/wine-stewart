@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth-context";
 import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { InventorySwitcher } from "./inventory-switcher";
+import { scrollActiveScreenToTop } from "../lib/scroll-registry";
 
 type NavHref = "/home" | "/inventory" | "/settings" | "/admin";
 
@@ -63,7 +64,13 @@ export function SideRail() {
               key={item.href}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
-              onPress={() => router.push(item.href)}
+              onPress={() => {
+                if (isActive(pathname, item.href)) {
+                  scrollActiveScreenToTop(pathname);
+                  return;
+                }
+                router.push(item.href);
+              }}
               style={({ pressed }) => [
                 styles.railItem,
                 active ? styles.railItemActive : null,
@@ -108,7 +115,13 @@ export function BottomBar() {
             key={item.href}
             accessibilityRole="link"
             accessibilityState={{ selected: active }}
-            onPress={() => router.push(item.href)}
+            onPress={() => {
+              if (isActive(pathname, item.href)) {
+                scrollActiveScreenToTop(pathname);
+                return;
+              }
+              router.push(item.href);
+            }}
             style={({ pressed }) => [
               styles.bottomItem,
               pressed ? styles.pressed : null,

@@ -248,6 +248,9 @@ async function expectProducerSuggestions(context: BrowserContext, page: Page) {
   await page.getByRole("button", { name: "+ Add Wine" }).first().click();
   await page.getByRole("button", { name: "New wine", exact: true }).click();
 
+  // Existing-wine mode lists three wines up front.
+  expect(await page.getByTestId("add-wine-result").count()).toBeLessThanOrEqual(3);
+
   const producer = page.getByTestId("producer-field");
   await producer.fill("E2E Pro");
   await page.getByRole("button", { name: "E2E Producer", exact: true }).click();
@@ -257,6 +260,9 @@ async function expectProducerSuggestions(context: BrowserContext, page: Page) {
   await varietal.fill("Merl");
   await page.getByRole("button", { name: "Merlot", exact: true }).click();
   await expect(varietal).toHaveValue("Merlot");
+
+  // Slot chips are capped so the form does not run for pages.
+  expect(await page.getByText(/· \d+ free/).count()).toBeLessThanOrEqual(12);
 }
 
 async function expectConsumeWineSearch(context: BrowserContext, page: Page) {
@@ -342,7 +348,11 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
 
   await openSeededSession(context, page);
   await page.goto("/settings");
-  await expect(page.getByText(/Beta 15/)).toBeVisible();
+  // Painted page background: no white canvas above the app while it boots.
+  const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(background).toBe("rgb(20, 13, 16)");
+
+  await expect(page.getByText(/Beta 16/)).toBeVisible();
 }
 
 
@@ -350,6 +360,12 @@ async function expectRateWine(context: BrowserContext, page: Page) {
   await openSeededSession(context, page);
   await page.goto("/home");
   await page.getByRole("button", { name: "Rate a wine" }).click();
+
+  // The modal opens with at most three suggestions.
+  expect(await page.getByTestId("rating-wine-result").count()).toBeLessThanOrEqual(3);
+
+  // The modal opens with at most three suggestions.
+  expect(await page.getByTestId("rating-wine-result").count()).toBeLessThanOrEqual(3);
 
   await page.getByTestId("rating-wine-search").fill(seed.wineName);
   await page.getByTestId("rating-wine-result").first().click();

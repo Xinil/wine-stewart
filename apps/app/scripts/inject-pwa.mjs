@@ -19,6 +19,10 @@ const theme = "#140d10";
 const tags = [
   `<link rel="manifest" href="/manifest.webmanifest"/>`,
   `<meta name="theme-color" content="${theme}"/>`,
+  // Paint the page background before React mounts: otherwise the browser's white canvas shows
+  // above/below the app (worst on iOS standalone, where the status-bar strip is visible).
+  `<meta name="color-scheme" content="dark"/>`,
+  `<style>html,body{background:${theme};color-scheme:dark}body{overscroll-behavior-y:none}</style>`,
   `<meta name="description" content="Self-hosted wine cellar tracker"/>`,
   `<meta name="apple-mobile-web-app-capable" content="yes"/>`,
   `<meta name="mobile-web-app-capable" content="yes"/>`,

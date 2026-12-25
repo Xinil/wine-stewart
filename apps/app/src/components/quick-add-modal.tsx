@@ -120,7 +120,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     [wines]
   );
   const selectedWine = wines.find((wine) => wine.id === selectedWineId) ?? null;
-  const results = useMemo(() => searchWines(wines, search, 6), [wines, search]);
+  // Three suggestions on open, more once the user types.
+  const results = useMemo(() => searchWines(wines, search, search.trim() ? 6 : 3), [wines, search]);
 
   const openSlots = useMemo(
     () =>
@@ -143,6 +144,12 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
       slot.displayCode.toLowerCase().replace(/\s+/g, "").includes(needle)
     );
   }, [openSlots, slotFilter]);
+
+  const SLOT_PREVIEW_LIMIT = 12;
+  const visibleSlots = slotFilter.trim()
+    ? filteredSlots
+    : filteredSlots.slice(0, SLOT_PREVIEW_LIMIT);
+  const hiddenSlotCount = filteredSlots.length - visibleSlots.length;
 
   const quantityNumber = Number.parseInt(quantity, 10);
   const priceNumber = price.trim() ? Number.parseFloat(price) : 0;
@@ -535,8 +542,14 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
                     {filteredSlots.length === 0 ? (
                       <Muted>No open slot matches “{slotFilter.trim()}”.</Muted>
                     ) : null}
+                    {hiddenSlotCount > 0 ? (
+                      <Muted>
+                        Showing {visibleSlots.length} of {filteredSlots.length} free slots — type in
+                        the filter to narrow them.
+                      </Muted>
+                    ) : null}
                     <Row gap={6}>
-                    {filteredSlots.map((slot) => {
+                    {visibleSlots.map((slot) => {
                       const used = selectedCounts.get(slot.displayCode) ?? 0;
                       const disabled = slots.length >= qty && used === 0;
                       return (
@@ -592,6 +605,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
 function WineResult({ wine, onPress }: { wine: WineListItem; onPress: () => void }) {
   return (
     <Pressable
+      testID="add-wine-result"
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.result, pressed ? styles.resultPressed : null]}

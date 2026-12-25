@@ -38,7 +38,11 @@ export function RatingModal({ visible, onClose }: { visible: boolean; onClose: (
 
   const wines = winesQuery.data ?? [];
   const selected = wines.find((wine) => wine.id === wineId) ?? null;
-  const results = useMemo(() => searchWines(wines, search, 8), [wines, search]);
+  // Keep the empty state short: three rows until the user actually types.
+  const results = useMemo(
+    () => searchWines(wines, search, search.trim() ? 8 : 3),
+    [wines, search]
+  );
 
   const submit = () => {
     if (!wineId || rating < 1) return;

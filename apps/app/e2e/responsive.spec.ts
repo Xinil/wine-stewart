@@ -352,7 +352,7 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(background).toBe("rgb(20, 13, 16)");
 
-  await expect(page.getByText(/Beta 17/)).toBeVisible();
+  await expect(page.getByText(/Beta 18/)).toBeVisible();
 }
 
 
@@ -411,7 +411,7 @@ async function expectModalHeight(context: BrowserContext, page: Page) {
   await page.getByRole("button", { name: "Rate a wine" }).click();
   const rating = await page.getByTestId("rating-panel").boundingBox();
   expect(Math.round(rating!.height)).toBe(Math.round(844 * 0.85));
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.getByRole("button", { name: "+ Add Wine" }).click();
   const add = await page.getByTestId("quick-add-panel").boundingBox();
@@ -455,6 +455,89 @@ async function expectEditConsumedDate(context: BrowserContext, page: Page, reque
         .pop();
     })
     .toBe("2025-03-04");
+}
+
+
+async function expectManualRefresh(
+  context: BrowserContext,
+  page: Page,
+  request: APIRequestContext
+) {
+  await openSeededSession(context, page);
+  const counter = page.getByText(/\d+ of \d+ wines/);
+  const before = (await counter.textContent()) ?? "";
+
+  const created = await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: {
+      newWine: {
+        producer: "Refresh Co",
+        name: `Picked Up ${Date.now()}`,
+        vintage: 2022,
+        color: "red",
+        varietal: "Merlot",
+      },
+      pricePerBottle: 10,
+      quantityBought: 1,
+      slotDisplayCodes: [],
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+
+  await page.getByTestId("refresh-button").click();
+  await expect.poll(async () => (await counter.textContent()) ?? "").not.toBe(before);
+}
+
+async function expectRecentFirst(context: BrowserContext, page: Page, request: APIRequestContext) {
+  await openSeededSession(context, page);
+  const name = `Newest ${Date.now()}`;
+  await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: {
+      newWine: { producer: "Recent Co", name, vintage: 2023, color: "red", varietal: "Syrah" },
+      pricePerBottle: 11,
+      quantityBought: 1,
+      slotDisplayCodes: [],
+    },
+  });
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Rate a wine" }).click();
+  await expect(page.getByTestId("rating-wine-result").first()).toContainText(name);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "Consume Bottle" }).first().click();
+  await expect(page.getByTestId("consume-wine-result").first()).toContainText(name);
+}
+
+async function expectConsumeAutoCloses(
+  context: BrowserContext,
+  page: Page,
+  request: APIRequestContext
+) {
+  await openSeededSession(context, page);
+  // Its own bottle: consuming the seeded wine would hide it from later in-stock assertions.
+  const name = `Closing Bottle ${Date.now()}`;
+  await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: {
+      newWine: { producer: "Auto Close Co", name, vintage: 2021, color: "red", varietal: "Merlot" },
+      pricePerBottle: 13,
+      quantityBought: 1,
+      // Placed, so picking it fills a slot code and the consume button becomes enabled.
+      slotDisplayCodes: [`${seed.slotCode.replace(/ A 1$/, "")} A 3`],
+    },
+  });
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Consume Bottle" }).first().click();
+
+  await page.getByTestId("consume-wine-search").fill(name);
+  await page.getByTestId("consume-wine-result").first().click();
+  await page.getByTestId("quick-consume-submit").click();
+
+  // The sheet must close itself on success instead of stranding the user.
+  await expect(page.getByTestId("quick-consume-submit")).toHaveCount(0, { timeout: 5000 });
 }
 
 async function openWineModal(page: Page) {
@@ -506,6 +589,18 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("refreshes after a remote change", async ({ context, page, request }) => {
+    await expectManualRefresh(context, page, request);
+  });
+
+  test("lists the newest wines first in pickers", async ({ context, page, request }) => {
+    await expectRecentFirst(context, page, request);
+  });
+
+  test("closes the consume sheet on success", async ({ context, page, request }) => {
+    await expectConsumeAutoCloses(context, page, request);
   });
 
   test("scrolls to the top when tapping the active rail item", async ({ context, page }) => {
@@ -680,6 +775,18 @@ test.describe("mobile", () => {
 
   test("opens sheet modals at 85% of the viewport", async ({ context, page }) => {
     await expectModalHeight(context, page);
+  });
+
+  test("refreshes after a remote change", async ({ context, page, request }) => {
+    await expectManualRefresh(context, page, request);
+  });
+
+  test("lists the newest wines first in pickers", async ({ context, page, request }) => {
+    await expectRecentFirst(context, page, request);
+  });
+
+  test("closes the consume sheet on success", async ({ context, page, request }) => {
+    await expectConsumeAutoCloses(context, page, request);
   });
 
   test("scrolls to the top when tapping the active tab", async ({ context, page }) => {

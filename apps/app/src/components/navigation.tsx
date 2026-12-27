@@ -6,6 +6,7 @@ import { useIsDesktop } from "../lib/use-responsive";
 import { theme } from "../theme";
 import { InventorySwitcher } from "./inventory-switcher";
 import { scrollActiveScreenToTop } from "../lib/scroll-registry";
+import { useRefreshCellar } from "../lib/queries";
 
 type NavHref = "/home" | "/inventory" | "/settings" | "/admin";
 
@@ -140,11 +141,25 @@ export function BottomBar() {
 
 export function AppHeader() {
   const isDesktop = useIsDesktop();
+  const { refreshing, refresh } = useRefreshCellar();
 
   return (
     <View style={[styles.header, isDesktop ? styles.headerDesktop : null]}>
       {isDesktop ? <Text style={styles.headerLabel}>Cellar overview</Text> : <Brand compact />}
-      <InventorySwitcher />
+      <View style={styles.headerRight}>
+        {/* Pull-to-refresh is native-only; this button is the manual refresh on web/desktop. */}
+        <Pressable
+          testID="refresh-button"
+          accessibilityRole="button"
+          accessibilityLabel="Refresh"
+          hitSlop={10}
+          onPress={() => void refresh()}
+          style={({ pressed }) => [styles.refreshButton, pressed ? styles.pressed : null]}
+        >
+          <Text style={styles.refreshGlyph}>{refreshing ? "…" : "⟳"}</Text>
+        </Pressable>
+        <InventorySwitcher />
+      </View>
     </View>
   );
 }
@@ -231,6 +246,17 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   headerDesktop: { paddingVertical: theme.space.md },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, flexShrink: 1, minWidth: 0 },
+  refreshButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  refreshGlyph: { color: theme.colors.muted, fontSize: 16, lineHeight: 18 },
   headerLabel: {
     color: theme.colors.muted,
     fontSize: theme.font.xs,

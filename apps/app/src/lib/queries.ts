@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AddBottlesResponse,
@@ -383,4 +384,36 @@ export function useUpdateConsumedBottle() {
       invalidateCellar(queryClient, inventoryId);
     },
   });
+}
+
+/**
+ * Manual refresh for "someone else changed the cellar while I was away".
+ * Invalidates everything scoped to the active cellar and waits for the refetch so the
+ * pull-to-refresh spinner (or the header button) reflects the real round trip.
+ */
+export function useRefreshCellar() {
+  const { inventoryId } = useScope();
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["summary", inventoryId] }),
+        queryClient.invalidateQueries({ queryKey: ["wines", inventoryId] }),
+        queryClient.invalidateQueries({ queryKey: ["storage-units", inventoryId] }),
+        queryClient.invalidateQueries({ queryKey: ["wine-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["invites", inventoryId] }),
+        queryClient.invalidateQueries({ queryKey: ["api-token", inventoryId] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-inventories"] }),
+        queryClient.invalidateQueries({ queryKey: ["bootstrap"] }),
+      ]);
+      await queryClient.refetchQueries({ type: "active" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return { refreshing, refresh };
 }

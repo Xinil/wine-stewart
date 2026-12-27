@@ -74,13 +74,28 @@ function wineAggregates(userId: string) {
 const wineSelection = (userId: string) => ({ ...wineFields, ...wineAggregates(userId) });
 
 export async function listWines(inventoryId: string, userId: string): Promise<WineListItem[]> {
-  const rows = await db
-    .select(wineSelection(userId))
-    .from(wines)
-    .where(eq(wines.inventoryId, inventoryId))
-    .orderBy(asc(wines.producer), asc(wines.name), asc(sql`COALESCE(${wines.vintage}, 0)`));
+  const [rows, addedRows] = await Promise.all([
+    db
+      .select(wineSelection(userId))
+      .from(wines)
+      .where(eq(wines.inventoryId, inventoryId))
+      .orderBy(asc(wines.producer), asc(wines.name), asc(sql`COALESCE(${wines.vintage}, 0)`)),
+    // Newest bottle per wine in one grouped query; a correlated sub-select binds the wrong id here.
+    db
+      .select({ wineId: bottles.wineId, lastAddedAt: sql<Date>`max(${bottles.addedAt})` })
+      .from(bottles)
+      .where(eq(bottles.inventoryId, inventoryId))
+      .groupBy(bottles.wineId),
+  ]);
 
-  return rows.map((row) => toWineListItem(row));
+  const lastAdded = new Map(
+    addedRows.map((row) => [row.wineId, new Date(row.lastAddedAt).toISOString()])
+  );
+
+  return rows.map((row) =>
+    // Wines with no bottles yet sort as oldest rather than disappearing.
+    toWineListItem(row, lastAdded.get(row.id) ?? "1970-01-01T00:00:00.000Z")
+  );
 }
 
 export async function getWineDetail(

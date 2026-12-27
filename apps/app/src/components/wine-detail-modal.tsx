@@ -377,6 +377,8 @@ function ConsumePanel({
           setSaved(message);
           onLogged(message);
           setDraft(createConsumeDraft());
+          // The panel is a sheet on tablets: close it so the user is never stranded.
+          setTimeout(onDone, 700);
         },
         onError: (err) => setError(errorMessage(err)),
       }

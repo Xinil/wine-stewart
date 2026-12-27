@@ -519,6 +519,8 @@ export interface WineListItem {
   slotBadges: string[];
   myRating: number | null;
   sharedAvgRating: number | null;
+  /** When a bottle of this wine most recently entered the cellar (for "recently added" lists). */
+  lastAddedAt: string;
 }
 
 export type WineListResponse = WineListItem[];

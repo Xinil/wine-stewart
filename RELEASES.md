@@ -4,6 +4,7 @@ Wine Stewart is versioned as `major.minor.patch-beta.N`, and each beta carries a
 
 | Display name | Version | Notes |
 | --- | --- | --- |
+| Beta 18 | `0.18.0-beta.18` | Manual refresh (pull-to-refresh on native, header refresh button everywhere) that invalidates every cellar query; pickers list the newest-added wines first; consume sheets auto-close on success. |
 | Beta 17 | `0.17.0-beta.17` | Tapping the active tab scrolls its page back to the top; consumed bottles can be re-dated so history sorts correctly; every sheet modal opens at 85% of the viewport on mobile. |
 | Beta 16 | `0.16.0-beta.16` | Short initial suggestion lists (3 wines, 12 slot chips), dark page background painted before React mounts so no white strip appears on load, iOS/PWA polish. |
 | Beta 15 | `0.15.0-beta.15` | Per-cellar API tokens and the `/api/ext` agent surface (find-or-create wines, bottle intake, storage discovery); "Rate a wine" on Home for stock-free ratings including consumed bottles; date picker "Now" moved inside the calendar popup. |

@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,10 +24,15 @@ export function Screen({
   children,
   scroll = true,
   maxWidth = 1180,
+  refreshing = false,
+  onRefresh,
 }: {
   children: ReactNode;
   scroll?: boolean;
   maxWidth?: number;
+  /** Enables pull-to-refresh on native (and the header button everywhere). */
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const pathname = usePathname();
@@ -52,6 +58,16 @@ export function Screen({
           testID="screen-scroll"
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.accent}
+                colors={[theme.colors.accent]}
+              />
+            ) : undefined
+          }
         >
           {inner}
         </ScrollView>

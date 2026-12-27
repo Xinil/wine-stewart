@@ -4,7 +4,7 @@ import type { WineListItem } from "@wine-stewart/shared";
 import { errorMessage } from "../lib/api-client";
 import { wineLabel } from "../lib/format";
 import { useSaveReview, useWines } from "../lib/queries";
-import { searchWines } from "../lib/wine-filters";
+import { recentWines, searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
 import { modalPanelHeight } from "../theme";
 import { theme } from "../theme";
@@ -41,7 +41,7 @@ export function RatingModal({ visible, onClose }: { visible: boolean; onClose: (
   const selected = wines.find((wine) => wine.id === wineId) ?? null;
   // Keep the empty state short: three rows until the user actually types.
   const results = useMemo(
-    () => searchWines(wines, search, search.trim() ? 8 : 3),
+    () => (search.trim() ? searchWines(wines, search, 8) : recentWines(wines, 3)),
     [wines, search]
   );
 

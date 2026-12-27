@@ -20,7 +20,7 @@ import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 import { formatMoney, formatRating, wineLabel } from "../lib/format";
 import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
-import { COLOR_OPTIONS, searchWines } from "../lib/wine-filters";
+import { COLOR_OPTIONS, recentWines, searchWines } from "../lib/wine-filters";
 import { CountryField } from "./country-field";
 import { SuggestField } from "./suggest-field";
 import { DateField } from "./date-field";
@@ -121,7 +121,10 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
   );
   const selectedWine = wines.find((wine) => wine.id === selectedWineId) ?? null;
   // Three suggestions on open, more once the user types.
-  const results = useMemo(() => searchWines(wines, search, search.trim() ? 6 : 3), [wines, search]);
+  const results = useMemo(
+    () => (search.trim() ? searchWines(wines, search, 6) : recentWines(wines, 3)),
+    [wines, search]
+  );
 
   const openSlots = useMemo(
     () =>

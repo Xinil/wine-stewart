@@ -13,7 +13,7 @@ import { ApiClientError, errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 import { formatDate, wineLabel } from "../lib/format";
 import { useConsumeBottle, useStorageUnits, useWines } from "../lib/queries";
-import { searchWines } from "../lib/wine-filters";
+import { recentWines, searchWines } from "../lib/wine-filters";
 import { useIsDesktop } from "../lib/use-responsive";
 import { modalPanelHeight, theme } from "../theme";
 import { Badge, Banner, Body, Button, Chip, Muted, Row, SectionTitle, TextField } from "./ui";
@@ -90,10 +90,10 @@ export function QuickConsumeModal({
       : [];
 
   // Same matcher as the inventory screen, so "pinot", "H8" and "E2E-13A1" all work here too.
-  const wineMatches = useMemo(
-    () => searchWines(winesQuery.data ?? [], wineSearch, 6).filter((entry) => entry.inStockCount > 0),
-    [winesQuery.data, wineSearch]
-  );
+  const wineMatches = useMemo(() => {
+    const pool = (winesQuery.data ?? []).filter((entry) => entry.inStockCount > 0);
+    return wineSearch.trim() ? searchWines(pool, wineSearch, 6) : recentWines(pool, 3);
+  }, [winesQuery.data, wineSearch]);
 
   const pickWine = (entry: (typeof wineMatches)[number]) => {
     const [firstBadge] = entry.slotBadges;
@@ -124,6 +124,8 @@ export function QuickConsumeModal({
           setBottleId(null);
           setCandidates([]);
           setDraft(createConsumeDraft());
+          // Close on success: on a tablet the sheet can otherwise strand the user.
+          setTimeout(onClose, 800);
         },
         onError: (err) => {
           if (err instanceof ApiClientError && err.code === "AMBIGUOUS_SLOT") {
@@ -173,8 +175,9 @@ export function QuickConsumeModal({
               hint="Search like the inventory list, then pick the bottle."
             />
 
-            {wineSearch.trim().length > 0 ? (
+            {wineMatches.length > 0 || wineSearch.trim().length > 0 ? (
               <View style={styles.wineResults}>
+                <Muted>{wineSearch.trim() ? "Matches" : "Recently added"}</Muted>
                 {wineMatches.length === 0 ? (
                   <Muted>No wine in stock matches “{wineSearch.trim()}”.</Muted>
                 ) : (
@@ -312,6 +315,7 @@ export function QuickConsumeModal({
 
             <Button
               label={consume.isPending ? "Consuming…" : "Consume bottle"}
+              testID="quick-consume-submit"
               onPress={() => submit()}
               loading={consume.isPending}
               disabled={!canSubmit}

@@ -186,6 +186,13 @@ export function fuzzyScore(text: string, rawQuery: string): number {
   return 0;
 }
 
+/** Newest bottles first — the "recently added" list used before the user types. */
+export function recentWines(wines: WineListItem[], limit = 3): WineListItem[] {
+  return [...wines]
+    .sort((left, right) => right.lastAddedAt.localeCompare(left.lastAddedAt))
+    .slice(0, limit);
+}
+
 export function searchWines(wines: WineListItem[], query: string, limit = 8): WineListItem[] {
   return wines
     .map((wine) => ({

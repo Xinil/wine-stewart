@@ -5,7 +5,7 @@ import { copyText } from "../../lib/clipboard";
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import { formatDate } from "../../lib/format";
-import { useAdminInventories, useCreateInventory, useCreateInvite, useInvites } from "../../lib/queries";
+import { useAdminInventories, useCreateInventory, useCreateInvite, useInvites, useRefreshCellar } from "../../lib/queries";
 import { theme } from "../../theme";
 import {
   Badge,
@@ -33,6 +33,7 @@ export default function AdminScreen() {
   const inventories = useAdminInventories(Boolean(isInstanceAdmin));
   const createInventory = useCreateInventory();
   const createInvite = useCreateInvite();
+  const { refreshing, refresh } = useRefreshCellar();
 
   const [name, setName] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function AdminScreen() {
 
   if (!isInstanceAdmin) {
     return (
-      <Screen>
+      <Screen refreshing={refreshing} onRefresh={refresh}>
         <Card title="Admin">
           <Muted>
             Only the instance admin — the person who set this server up — can create cellars for other

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Platform,
+  RefreshControl,
   Pressable,
   Share,
   StyleSheet,
@@ -32,7 +33,7 @@ import {
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import { formatMoney, formatRating, wineLabel } from "../../lib/format";
-import { useStorageUnits, useWines } from "../../lib/queries";
+import { useRefreshCellar, useStorageUnits, useWines } from "../../lib/queries";
 import { useIsDesktop } from "../../lib/use-responsive";
 import { registerScrollToTop } from "../../lib/scroll-registry";
 import { usePathname } from "expo-router";
@@ -71,6 +72,7 @@ export default function InventoryScreen() {
   const [exportNote, setExportNote] = useState<string | null>(null);
 
   const canWrite = activeMembership ? activeMembership.role !== "viewer" : false;
+  const { refreshing, refresh } = useRefreshCellar();
 
   const listRef = useRef<FlatList<WineListItem>>(null);
   const pathname = usePathname();
@@ -403,6 +405,14 @@ export default function InventoryScreen() {
         }
         contentContainerStyle={styles.listContent}
         style={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            tintColor={theme.colors.accent}
+            colors={[theme.colors.accent]}
+          />
+        }
         keyboardShouldPersistTaps="handled"
       />
 

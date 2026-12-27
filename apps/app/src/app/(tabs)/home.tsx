@@ -22,6 +22,7 @@ import {
 } from "../../components/ui";
 import { errorMessage } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
+import { useRefreshCellar } from "../../lib/queries";
 import { formatDate, formatMoney, pluralize, wineLabel } from "../../lib/format";
 import { useSummary } from "../../lib/queries";
 import { theme } from "../../theme";
@@ -53,6 +54,7 @@ export default function HomeScreen() {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickConsumeOpen, setQuickConsumeOpen] = useState(false);
   const [ratingOpen, setRatingOpen] = useState(false);
+  const { refreshing, refresh } = useRefreshCellar();
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
   const canManageBottles =
@@ -68,7 +70,7 @@ export default function HomeScreen() {
 
   if (!activeMembership) {
     return (
-      <Screen>
+      <Screen refreshing={refreshing} onRefresh={refresh}>
         <EmptyState
           title="No cellar yet"
           body="Your account is active, but no cellar has been shared with you. Ask an owner for an invite, or create your own storage once you have access."

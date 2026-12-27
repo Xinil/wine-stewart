@@ -20,6 +20,7 @@ import {
   Title,
 } from "../../components/ui";
 import { useAuth } from "../../lib/auth-context";
+import { useRefreshCellar } from "../../lib/queries";
 import { theme } from "../../theme";
 
 export default function SettingsScreen() {
@@ -33,11 +34,12 @@ export default function SettingsScreen() {
     logout,
   } = useAuth();
   const [serverOpen, setServerOpen] = useState(false);
+  const { refreshing, refresh } = useRefreshCellar();
 
   const canEdit = activeMembership?.role === "owner" || activeMembership?.role === "editor";
 
   return (
-    <Screen>
+    <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.heading}>
         <SectionTitle>Account</SectionTitle>
         <Title>Settings & cellar setup</Title>
@@ -116,7 +118,7 @@ export default function SettingsScreen() {
 
       {/* AGPL section 13: network users get an offer of the corresponding source. */}
       <View style={styles.license}>
-        <Muted>Wine Stewart · Beta 17 · AGPL-3.0-or-later</Muted>
+        <Muted>Wine Stewart · Beta 18 · AGPL-3.0-or-later</Muted>
         <Link href="https://github.com/Xinil/wine-stewart" style={styles.licenseLink}>
           Source code
         </Link>

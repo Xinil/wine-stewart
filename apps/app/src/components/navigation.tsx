@@ -8,7 +8,7 @@ import { InventorySwitcher } from "./inventory-switcher";
 import { scrollActiveScreenToTop } from "../lib/scroll-registry";
 import { useRefreshCellar } from "../lib/queries";
 
-type NavHref = "/home" | "/inventory" | "/settings" | "/admin";
+type NavHref = "/home" | "/inventory" | "/ratings" | "/settings" | "/admin";
 
 interface NavItem {
   href: NavHref;
@@ -19,6 +19,7 @@ interface NavItem {
 const BASE_NAV: NavItem[] = [
   { href: "/home", label: "Home", monogram: "H" },
   { href: "/inventory", label: "Inventory", monogram: "I" },
+  { href: "/ratings", label: "Ratings", monogram: "R" },
   { href: "/settings", label: "Settings", monogram: "S" },
 ];
 

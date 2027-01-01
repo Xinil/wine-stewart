@@ -69,6 +69,10 @@ function wineAggregates(userId: string) {
       ORDER BY r.review_date DESC, r.created_at DESC
       LIMIT 1
     )`,
+    myReviewDate: sql<string | null>`(
+      SELECT MAX(r.review_date) FROM reviews r
+      WHERE r.wine_id = ${wineIdColumn} AND r.user_id = ${userId}
+    )`,
     sharedAvgRating: sql<string | null>`(
       SELECT AVG(r.rating) FROM reviews r WHERE r.wine_id = ${wineIdColumn}
     )`,

@@ -4,6 +4,7 @@ Wine Stewart is versioned as `major.minor.patch-beta.N`, and each beta carries a
 
 | Display name | Version | Notes |
 | --- | --- | --- |
+| Beta 20 | `0.20.0-beta.20` | Separate "Take photo" and "Choose photo" in the scan flow with cancel-safe picker; new Ratings tab listing every rated wine (including consumed bottles) with review history in the wine modal. |
 | Beta 19 | `0.19.0-beta.19` | Scan-a-label wine entry (photo → LiteLLM vision → auto-filled fields → existing-wine match check) for both adding and "drank it" logs; label photos stored as files on disk and shown in wine details. |
 | Beta 18 | `0.18.0-beta.18` | Manual refresh (pull-to-refresh on native, header refresh button everywhere) that invalidates every cellar query; pickers list the newest-added wines first; consume sheets auto-close on success. |
 | Beta 17 | `0.17.0-beta.17` | Tapping the active tab scrolls its page back to the top; consumed bottles can be re-dated so history sorts correctly; every sheet modal opens at 85% of the viewport on mobile. |

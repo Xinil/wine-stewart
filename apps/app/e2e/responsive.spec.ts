@@ -352,7 +352,7 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(background).toBe("rgb(20, 13, 16)");
 
-  await expect(page.getByText(/Beta 19/)).toBeVisible();
+  await expect(page.getByText(/Beta 20/)).toBeVisible();
 }
 
 
@@ -631,6 +631,46 @@ async function expectStoredLabelPhoto(
   await expect(page.getByTestId("wine-label-image")).toBeVisible();
 }
 
+
+async function expectChoosePhotoAndCancel(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "+ Add Wine" }).click();
+
+  // Cancelling the picker must leave the form usable, not stuck in a spinner.
+  await page.getByTestId("choose-label-photo").click();
+  await page.waitForTimeout(700);
+  await expect(page.getByText("Reading label…")).toHaveCount(0);
+  await expect(page.getByTestId("choose-label-photo")).toBeVisible();
+  await expect(page.getByTestId("choose-label-photo")).toBeEnabled();
+
+  // Choosing a file (not the camera) goes through the same pipeline.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("choose-label-photo").click();
+  await (await chooser).setFiles({ name: "label.png", mimeType: "image/png", buffer: PIXEL_PNG });
+  await expect(page.getByText(/already in your cellar|Filled from the label photo/)).toBeVisible();
+}
+
+async function expectRatingsPage(context: BrowserContext, page: Page, request: APIRequestContext) {
+  await openSeededSession(context, page);
+  const rating = 8;
+  const posted = await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/reviews`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: { wineId: seed.wineId, rating, description: "Dinner at the restaurant" },
+  });
+  expect(posted.ok()).toBeTruthy();
+
+  await page.goto("/ratings");
+  const search = page.getByTestId("ratings-search");
+  await search.fill(seed.wineName);
+  const card = page.getByTestId("rating-card").first();
+  await expect(card).toContainText(seed.wineName);
+
+  await card.click();
+  await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
+  await expect(page.getByText("My rating (1–10)")).toBeVisible();
+}
+
 async function openWineModal(page: Page) {
   // Filter first: the list is virtualised, so with a big cellar the seeded row may not be rendered.
   await page.getByPlaceholder(/Producer, wine, varietal, region or slot code/).fill(seed.wineName);
@@ -680,6 +720,14 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("can choose a photo file and recovers from cancelling the picker", async ({ context, page }) => {
+    await expectChoosePhotoAndCancel(context, page);
+  });
+
+  test("lists rated wines on the Ratings page with review history", async ({ context, page, request }) => {
+    await expectRatingsPage(context, page, request);
   });
 
   test("scans a label into the add-wine form", async ({ context, page }) => {
@@ -875,6 +923,14 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("can choose a photo file and recovers from cancelling the picker", async ({ context, page }) => {
+    await expectChoosePhotoAndCancel(context, page);
+  });
+
+  test("lists rated wines on the Ratings page with review history", async ({ context, page, request }) => {
+    await expectRatingsPage(context, page, request);
+  });
 
   test("scans a label into the add-wine form", async ({ context, page }) => {
     await expectLabelScanFillsFields(context, page);

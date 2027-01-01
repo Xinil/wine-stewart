@@ -33,6 +33,7 @@ export function toWineListItem(row: {
   avgPrice: string | number | null;
   slotBadges: string[] | null;
   myRating: number | string | null;
+  myReviewDate?: string | Date | null;
   sharedAvgRating: string | number | null;
   labelImagePath?: string | null;
   labelImageUpdatedAt?: Date | string | null;
@@ -55,6 +56,7 @@ export function toWineListItem(row: {
     avgPrice: toMoney(row.avgPrice),
     slotBadges: row.slotBadges ?? [],
     myRating: row.myRating === null ? null : Number(row.myRating),
+    myReviewDate: row.myReviewDate ? new Date(row.myReviewDate).toISOString() : null,
     sharedAvgRating: toMoney(row.sharedAvgRating),
     lastAddedAt,
     hasLabelImage: Boolean(row.labelImagePath),

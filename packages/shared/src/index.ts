@@ -549,6 +549,8 @@ export interface WineListItem {
   avgPrice: number | null;
   slotBadges: string[];
   myRating: number | null;
+  /** Date of my latest review of this wine (for the Ratings page ordering). */
+  myReviewDate: string | null;
   sharedAvgRating: number | null;
   /** When a bottle of this wine most recently entered the cellar (for "recently added" lists). */
   lastAddedAt: string;

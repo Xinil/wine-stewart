@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -200,17 +201,17 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     qty >= 1 &&
     (mode === "existing" ? Boolean(selectedWineId) : newWineValid);
 
-  const scanLabel = async () => {
+  const scanLabel = async (capture: boolean) => {
     setError(null);
     setSuccess(null);
+
+    // The picker itself never spins: cancelling simply returns to the form.
+    const picked = await pickLabelImage({ capture });
+    if (!picked) return;
+
+    setLabelImage(picked);
     setScanning(true);
     try {
-      const picked = await pickLabelImage();
-      if (!picked) {
-        setScanning(false);
-        return;
-      }
-      setLabelImage(picked);
       const result = await scan.mutateAsync({ dataBase64: picked.dataBase64, mime: picked.mime });
       const fields = result.fields;
 
@@ -336,12 +337,18 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
               <View style={styles.scanBlock}>
                 <Row gap={theme.space.sm} style={styles.scanRow}>
                   <Button
-                    label={scanning ? "Reading label…" : "Scan label"}
+                    label="Take photo"
                     variant="secondary"
-                    loading={scanning}
                     testID="scan-label-button"
-                    onPress={() => void scanLabel()}
+                    onPress={() => void scanLabel(true)}
                   />
+                  <Button
+                    label="Choose photo"
+                    variant="secondary"
+                    testID="choose-label-photo"
+                    onPress={() => void scanLabel(false)}
+                  />
+                  {scanning ? <ActivityIndicator color={theme.colors.accent} /> : null}
                   {labelImage ? (
                     <Image
                       source={{ uri: labelImage.dataUrl }}

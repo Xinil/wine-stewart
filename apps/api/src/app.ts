@@ -30,7 +30,8 @@ export function createApp(): Express {
 
   app.disable("x-powered-by");
   app.use(cors({ origin: corsOrigin() }));
-  app.use(express.json({ limit: "1mb" }));
+  // Label photos arrive base64-encoded (client downscales to ~1600px, still a few MB).
+  app.use(express.json({ limit: "15mb" }));
 
   // Everything the app calls lives under /api, so `/` stays free for the Expo Web bundle.
   const api = Router();

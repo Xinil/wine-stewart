@@ -100,3 +100,9 @@ for the next CA update check). Migrations run automatically on start.
 - **Login fails after a fresh deploy:** the database is empty, so register the first account.
 - **Forgot the admin password:** there is no reset flow yet; create a new database or add a user
   directly in `users` with a bcrypt hash.
+
+## Label photos (optional, Beta 19+)
+
+Set `VISION_API_URL`, `VISION_MODEL` and `VISION_API_KEY` (your LiteLLM endpoint/key) and map a host
+folder to `/app/data/images` — for example `/mnt/user/appdata/wine-stewart/images`. Photos are plain
+files there; back up that folder alongside the database.

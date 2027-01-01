@@ -142,6 +142,10 @@ export const wines = pgTable(
     drinkFrom: date("drink_from"),
     drinkBy: date("drink_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Filename inside IMAGE_DIR; the photo itself lives on disk, never in the database. */
+    labelImagePath: text("label_image_path"),
+    labelImageMime: text("label_image_mime"),
+    labelImageUpdatedAt: timestamp("label_image_updated_at", { withTimezone: true }),
   },
   (t) => [index("idx_wines_inventory").on(t.inventoryId)]
 );

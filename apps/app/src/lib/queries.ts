@@ -18,6 +18,7 @@ import type {
   ApiTokenInfo,
   IssueApiTokenResponse,
   BottleSummary,
+  LabelScanResponse,
   CreateStorageUnitInput,
   InventorySummaryResponse,
   MoveBottleResponse,
@@ -416,4 +417,17 @@ export function useRefreshCellar() {
   };
 
   return { refreshing, refresh };
+}
+
+export function useScanLabel() {
+  const { apiBaseUrl, token, inventoryId } = useScope();
+
+  return useMutation({
+    mutationFn: (input: { dataBase64: string; mime: string }) =>
+      apiRequest<LabelScanResponse>(apiBaseUrl, `/inventories/${inventoryId}/wines/scan`, {
+        method: "POST",
+        body: input,
+        token,
+      }),
+  });
 }

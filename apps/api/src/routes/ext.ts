@@ -13,23 +13,11 @@ import { bodyOf, validateBody } from "../http/validate.js";
 import { apiInventory, requireApiToken } from "../middleware/api-token.js";
 import { listStorageUnits } from "../services/storage.js";
 import { addBottles, getWineDetail, listWines, updateWine } from "../services/wines.js";
+import { findWineByKey } from "../services/wine-match.js";
 
 export const extRouter: ExpressRouter = Router();
 
 extRouter.use(requireApiToken);
-
-/** Stable key for duplicate detection: producer + name + vintage, case/space insensitive. */
-function wineKey(producer: string, name: string, vintage: number | null | undefined): string {
-  const clean = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
-  return `${clean(producer)}|${clean(name)}|${vintage ?? "nv"}`;
-}
-
-async function findWineByKey(inventoryId: string, producer: string, name: string, vintage: number | null) {
-  // Compare normalised keys in memory: a SQL `=` would miss "Bottle Maker" vs "bottle maker".
-  const rows = await db.select().from(wines).where(eq(wines.inventoryId, inventoryId));
-  const key = wineKey(producer, name, vintage);
-  return rows.find((row) => wineKey(row.producer, row.name, row.vintage) === key) ?? null;
-}
 
 /** Discovery: what cellar this token reaches and which endpoints exist. */
 extRouter.get("/", async (req, res) => {

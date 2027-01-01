@@ -14,6 +14,7 @@ import { bottles, purchases, reviews, storageSlots, users, wines } from "../db/s
 import { alias } from "drizzle-orm/pg-core";
 import { ApiError } from "../http/errors.js";
 import { toBottleSummary, toPurchaseSummary, toReviewSummary, toWineListItem } from "./mappers.js";
+import { saveLabelImage } from "./label-images.js";
 import { capacityError, countInStockInSlot } from "./slots.js";
 
 // Correlated subqueries must qualify the outer column by hand: unqualified "id" is
@@ -35,6 +36,9 @@ const wineFields = {
   appellation: wines.appellation,
   drinkFrom: wines.drinkFrom,
   drinkBy: wines.drinkBy,
+  labelImagePath: wines.labelImagePath,
+  labelImageMime: wines.labelImageMime,
+  labelImageUpdatedAt: wines.labelImageUpdatedAt,
 };
 
 /** SPEC.md section 4 valuation math, plus per-user and shared ratings. */
@@ -168,6 +172,23 @@ export async function getWineDetail(
 }
 
 export async function addBottles(
+  inventoryId: string,
+  userId: string,
+  input: AddPurchaseAndBottlesInput
+): Promise<AddBottlesResponse> {
+  const result = await addBottlesInTransaction(inventoryId, userId, input);
+
+  // The photo lives on disk, so it is written after the row exists and outside the transaction.
+  if (input.labelImage) {
+    const saved = await saveLabelImage(result.wine.id, input.labelImage.dataBase64, input.labelImage.mime);
+    result.wine.hasLabelImage = true;
+    result.wine.labelImageUpdatedAt = saved.updatedAt.toISOString();
+  }
+
+  return result;
+}
+
+async function addBottlesInTransaction(
   inventoryId: string,
   userId: string,
   input: AddPurchaseAndBottlesInput

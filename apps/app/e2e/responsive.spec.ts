@@ -352,7 +352,7 @@ async function expectReleaseAndIcons(context: BrowserContext, page: Page) {
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(background).toBe("rgb(20, 13, 16)");
 
-  await expect(page.getByText(/Beta 18/)).toBeVisible();
+  await expect(page.getByText(/Beta 19/)).toBeVisible();
 }
 
 
@@ -540,6 +540,97 @@ async function expectConsumeAutoCloses(
   await expect(page.getByTestId("quick-consume-submit")).toHaveCount(0, { timeout: 5000 });
 }
 
+
+// Node's Buffer exists at runtime; the app tsconfig has no node types, so reach it via globalThis.
+const nodeBuffer = (
+  globalThis as unknown as { Buffer: { from: (data: string, encoding: string) => unknown } }
+).Buffer;
+const PIXEL_PNG = nodeBuffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+) as never;
+
+async function expectLabelScanFillsFields(context: BrowserContext, page: Page) {
+  await openSeededSession(context, page);
+  await page.goto("/home");
+  await page.getByRole("button", { name: "+ Add Wine" }).click();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("scan-label-button").click();
+  await (await chooser).setFiles({ name: "label.png", mimeType: "image/png", buffer: PIXEL_PNG });
+
+  // The scan either fills New wine or, when the canned wine already exists, switches to it.
+  await expect(page.getByText(/already in your cellar|Filled from the label photo/)).toBeVisible();
+  if ((await page.getByTestId("producer-field").count()) === 0) {
+    await page.getByRole("button", { name: "New wine", exact: true }).click();
+  }
+  await expect(page.getByTestId("producer-field")).toHaveValue("Tenuta delle Terre Nere");
+  await expect(page.getByPlaceholder("Reserve Rouge")).toHaveValue("Etna Rosso");
+  await expect(page.getByPlaceholder("2019")).toHaveValue("2023");
+}
+
+async function expectLabelScanMatchesExisting(
+  context: BrowserContext,
+  page: Page,
+  request: APIRequestContext
+) {
+  await openSeededSession(context, page);
+  // Make sure a matching wine exists in the cellar.
+  await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: {
+      newWine: {
+        producer: "Tenuta delle Terre Nere",
+        name: "Etna Rosso",
+        vintage: 2023,
+        color: "red",
+        varietal: "Nerello Mascalese",
+      },
+      pricePerBottle: 28,
+      quantityBought: 1,
+      slotDisplayCodes: [],
+    },
+  });
+
+  await page.goto("/home");
+  await page.getByRole("button", { name: "+ Add Wine" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByTestId("scan-label-button").click();
+  await (await chooser).setFiles({ name: "label.png", mimeType: "image/png", buffer: PIXEL_PNG });
+
+  await expect(page.getByText(/already in your cellar/)).toBeVisible();
+}
+
+async function expectStoredLabelPhoto(
+  context: BrowserContext,
+  page: Page,
+  request: APIRequestContext
+) {
+  await openSeededSession(context, page);
+  const name = `Photo ${Date.now()}`;
+  const added = await request.post(`${seed.apiBase}/inventories/${seed.inventoryId}/bottles/add`, {
+    headers: { Authorization: `Bearer ${seed.token}` },
+    data: {
+      newWine: { producer: "Photo Co", name, vintage: 2022, color: "red", varietal: "Merlot" },
+      pricePerBottle: 17,
+      quantityBought: 1,
+      slotDisplayCodes: [],
+      labelImage: {
+        dataBase64:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        mime: "image/png",
+      },
+    },
+  });
+  expect(added.ok()).toBeTruthy();
+
+  await page.goto("/inventory");
+  await page.getByPlaceholder(/Producer, wine, varietal, region or slot code/).fill(name);
+  await page.getByText(name, { exact: false }).first().click();
+  await expect(page.getByTestId("wine-modal-panel")).toBeVisible();
+  await expect(page.getByTestId("wine-label-image")).toBeVisible();
+}
+
 async function openWineModal(page: Page) {
   // Filter first: the list is virtualised, so with a big cellar the seeded row may not be rendered.
   await page.getByPlaceholder(/Producer, wine, varietal, region or slot code/).fill(seed.wineName);
@@ -589,6 +680,18 @@ test.describe("desktop", () => {
       () => document.documentElement.scrollWidth - window.innerWidth
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test("scans a label into the add-wine form", async ({ context, page }) => {
+    await expectLabelScanFillsFields(context, page);
+  });
+
+  test("switches to an existing wine when the label matches", async ({ context, page, request }) => {
+    await expectLabelScanMatchesExisting(context, page, request);
+  });
+
+  test("shows the stored label photo in wine details", async ({ context, page, request }) => {
+    await expectStoredLabelPhoto(context, page, request);
   });
 
   test("refreshes after a remote change", async ({ context, page, request }) => {
@@ -772,6 +875,18 @@ test.describe("desktop", () => {
 
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("scans a label into the add-wine form", async ({ context, page }) => {
+    await expectLabelScanFillsFields(context, page);
+  });
+
+  test("switches to an existing wine when the label matches", async ({ context, page, request }) => {
+    await expectLabelScanMatchesExisting(context, page, request);
+  });
+
+  test("shows the stored label photo in wine details", async ({ context, page, request }) => {
+    await expectStoredLabelPhoto(context, page, request);
+  });
 
   test("opens sheet modals at 85% of the viewport", async ({ context, page }) => {
     await expectModalHeight(context, page);

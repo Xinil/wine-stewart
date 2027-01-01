@@ -187,6 +187,35 @@ export const ConsumeNowSchema = z.object({
 });
 export type ConsumeNowInput = z.infer<typeof ConsumeNowSchema>;
 
+export const LabelImageSchema = z.object({
+  /** Base64 (no data: prefix) JPEG/PNG/WebP, downscaled client-side. */
+  dataBase64: z.string().min(16).max(20_000_000),
+  mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
+});
+export type LabelImageInput = z.infer<typeof LabelImageSchema>;
+
+export const ScanLabelSchema = LabelImageSchema;
+export type ScanLabelInput = z.infer<typeof ScanLabelSchema>;
+
+export const LabelFieldsSchema = z.object({
+  producer: z.string().nullable(),
+  name: z.string().nullable(),
+  vintage: z.number().int().nullable(),
+  color: z.enum(["red", "white", "rose", "sparkling", "dessert_fortified", "orange"]).nullable(),
+  varietal: z.string().nullable(),
+  country: z.string().nullable(),
+  region: z.string().nullable(),
+  appellation: z.string().nullable(),
+  confidence: z.number().min(0).max(1).nullable(),
+});
+export type LabelFields = z.infer<typeof LabelFieldsSchema>;
+
+export interface LabelScanResponse {
+  fields: LabelFields;
+  /** Existing wine in this cellar matching producer + name + vintage, if any. */
+  match: WineListItem | null;
+}
+
 export const AddPurchaseAndBottlesSchema = z.object({
   wineId: z.string().uuid().optional(),
   newWine: CreateWineSchema.optional(),
@@ -199,6 +228,8 @@ export const AddPurchaseAndBottlesSchema = z.object({
   slotDisplayCodes: z.array(z.string().min(1)).default([]),
   // "Bought it, drinking it now": the bottles are created already consumed, with no slot.
   consumeNow: ConsumeNowSchema.optional(),
+  // Optional label photo saved with the wine (stored as a file on disk).
+  labelImage: LabelImageSchema.optional(),
 })
   .refine((d) => Boolean(d.wineId || d.newWine), {
     message: "Provide either an existing wineId or newWine payload",
@@ -521,6 +552,10 @@ export interface WineListItem {
   sharedAvgRating: number | null;
   /** When a bottle of this wine most recently entered the cellar (for "recently added" lists). */
   lastAddedAt: string;
+  /** True when a label photo is stored on disk for this wine. */
+  hasLabelImage: boolean;
+  /** Cache-busting timestamp for the label photo, null when there is none. */
+  labelImageUpdatedAt: string | null;
 }
 
 export type WineListResponse = WineListItem[];

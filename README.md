@@ -109,6 +109,33 @@ wine that already exists returns it with `created: false`; posting bottles with 
 attaches them to the existing wine instead of creating a duplicate. Tokens are stored hashed, can be
 rotated, and revoking one takes effect immediately.
 
+## Label photos (scan a wine label)
+
+The Add Wine modal has a **Scan label** button (web/PWA): pick or photograph a label, and Wine Stewart
+downscales it to ~1600px, sends it to your vision endpoint, and fills Producer, Wine name, Vintage,
+Colour, Varietal, Country and Region. If producer + name + vintage match a wine already in the cellar,
+the modal switches to that wine ("already in your cellar — N in stock"); otherwise it stays on New
+wine. Nothing is saved until you press Add — and the same flow works with "Drank it" for a bottle you
+drank away from home.
+
+Configuration (container env):
+
+| Variable | Purpose |
+| --- | --- |
+| `VISION_API_URL` | OpenAI-compatible base URL, e.g. `http://192.168.1.45:4000/v1` (LiteLLM). |
+| `VISION_MODEL` | Model or LiteLLM alias, e.g. `image-processing`. |
+| `VISION_API_KEY` | Bearer key for that endpoint. |
+| `IMAGE_DIR` | Folder where label photos are stored as files (default `/app/data/images`). Mount a host folder there so photos survive rebuilds. |
+
+Calling LiteLLM directly is deliberate: the Hermes agent API server also accepts images, but every
+request would carry the agent's system prompt, tools and skills — roughly 10× the tokens for a fixed
+extraction task. A direct vision call on a label costs ~1,100 tokens (well under a tenth of a cent).
+
+Photos are stored as files (`<wineId>.jpg`) in `IMAGE_DIR`; the database keeps only filename, mime and
+timestamp on the wine row. They are served through an authenticated route
+(`GET /api/inventories/:id/wines/:wineId/label`), not from a public folder. If the folder is missing a
+file, the app simply shows no label.
+
 ## Deployment
 
 The repo ships a multi-stage `Dockerfile` that builds the shared package, the API and the Expo Web

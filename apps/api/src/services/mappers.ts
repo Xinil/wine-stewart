@@ -34,6 +34,8 @@ export function toWineListItem(row: {
   slotBadges: string[] | null;
   myRating: number | string | null;
   sharedAvgRating: string | number | null;
+  labelImagePath?: string | null;
+  labelImageUpdatedAt?: Date | string | null;
 }, lastAddedAt = "1970-01-01T00:00:00.000Z"): WineListItem {
   return {
     id: row.id,
@@ -55,6 +57,10 @@ export function toWineListItem(row: {
     myRating: row.myRating === null ? null : Number(row.myRating),
     sharedAvgRating: toMoney(row.sharedAvgRating),
     lastAddedAt,
+    hasLabelImage: Boolean(row.labelImagePath),
+    labelImageUpdatedAt: row.labelImageUpdatedAt
+      ? new Date(row.labelImageUpdatedAt).toISOString()
+      : null,
   };
 }
 

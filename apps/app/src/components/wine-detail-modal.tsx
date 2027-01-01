@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -165,6 +166,13 @@ export function WineDetailModal({
 
             {wine ? (
               <>
+                {wine.hasLabelImage ? (
+                  <LabelPhoto
+                    wineId={wine.id}
+                    updatedAt={wine.labelImageUpdatedAt}
+                  />
+                ) : null}
+
                 <Row gap={theme.space.sm}>
                   <Badge
                     label={`${wine.inStockCount} in stock`}
@@ -629,6 +637,50 @@ function PurchaseEditor({
   );
 }
 
+/** Fetches the label photo with the bearer token (it is not a public file) and shows it. */
+function LabelPhoto({ wineId, updatedAt }: { wineId: string; updatedAt: string | null }) {
+  const { apiBaseUrl, token, activeInventoryId } = useAuth();
+  const [uri, setUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
+
+    const load = async () => {
+      if (!token || !activeInventoryId) return;
+      try {
+        const response = await fetch(
+          `${apiBaseUrl}/inventories/${activeInventoryId}/wines/${wineId}/label`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!response.ok) return;
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (alive) setUri(objectUrl);
+      } catch {
+        // A missing photo should never break the modal.
+      }
+    };
+
+    void load();
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [apiBaseUrl, token, activeInventoryId, wineId, updatedAt]);
+
+  if (!uri) return null;
+  return (
+    <Image
+      testID="wine-label-image"
+      source={{ uri }}
+      style={styles.labelPhoto}
+      resizeMode="contain"
+      accessibilityLabel="Wine label"
+    />
+  );
+}
+
 function ConsumedRow({ bottle, canEdit }: { bottle: BottleSummary; canEdit: boolean }) {
   const update = useUpdateConsumedBottle();
   const [editing, setEditing] = useState(false);
@@ -861,6 +913,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     flexWrap: "wrap",
     gap: theme.space.sm,
+  },
+  labelPhoto: {
+    width: "100%",
+    height: 200,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surfaceAlt,
   },
   consumeEditRow: { gap: theme.space.sm, marginTop: theme.space.sm },
   listRow: {

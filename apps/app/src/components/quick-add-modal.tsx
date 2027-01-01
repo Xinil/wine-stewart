@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,7 +21,8 @@ import type {
 import { errorMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 import { formatMoney, formatRating, wineLabel } from "../lib/format";
-import { useAddBottles, useStorageUnits, useWines } from "../lib/queries";
+import { useAddBottles, useScanLabel, useStorageUnits, useWines } from "../lib/queries";
+import { pickLabelImage, type PickedLabelImage } from "../lib/label-image";
 import { COLOR_OPTIONS, recentWines, searchWines } from "../lib/wine-filters";
 import { CountryField } from "./country-field";
 import { SuggestField } from "./suggest-field";
@@ -79,6 +82,10 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [labelImage, setLabelImage] = useState<PickedLabelImage | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scan = useScanLabel();
 
   useEffect(() => {
     if (!visible) return;
@@ -107,6 +114,9 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     setTastingNotes("");
     setError(null);
     setSuccess(null);
+    setLabelImage(null);
+    setScanNote(null);
+    setScanning(false);
   }, [visible]);
 
   const wines = winesQuery.data ?? [];
@@ -190,6 +200,45 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
     qty >= 1 &&
     (mode === "existing" ? Boolean(selectedWineId) : newWineValid);
 
+  const scanLabel = async () => {
+    setError(null);
+    setSuccess(null);
+    setScanning(true);
+    try {
+      const picked = await pickLabelImage();
+      if (!picked) {
+        setScanning(false);
+        return;
+      }
+      setLabelImage(picked);
+      const result = await scan.mutateAsync({ dataBase64: picked.dataBase64, mime: picked.mime });
+      const fields = result.fields;
+
+      if (fields.producer) setProducer(fields.producer);
+      if (fields.name) setName(fields.name);
+      if (fields.vintage) setVintage(String(fields.vintage));
+      if (fields.color) setColor(fields.color);
+      if (fields.varietal) setVarietal(fields.varietal);
+      if (fields.country) setCountry(fields.country);
+      if (fields.region) setRegion(fields.region);
+
+      if (result.match) {
+        setMode("existing");
+        setSelectedWineId(result.match.id);
+        setScanNote(
+          `Looks like ${wineLabel(result.match.producer, result.match.name)} — already in your cellar (${result.match.inStockCount} in stock).`
+        );
+      } else {
+        setMode("new");
+        setScanNote("Filled from the label photo — check the fields, then add.");
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const submit = () => {
     setError(null);
     setSuccess(null);
@@ -202,6 +251,7 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
       status,
       sizeMl: 750,
       slotDisplayCodes: status === "in_stock" && !drankNow ? slots : [],
+      ...(labelImage ? { labelImage: { dataBase64: labelImage.dataBase64, mime: labelImage.mime } } : {}),
       ...(drankNow
         ? {
             consumeNow: {
@@ -250,6 +300,8 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
         setDrankNow(false);
         setRemovalReason("drank");
         setSelectedWineId(null);
+        setLabelImage(null);
+        setScanNote(null);
         setProducer("");
         setName("");
         setVarietal("");
@@ -280,6 +332,39 @@ export function QuickAddModal({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {Platform.OS === "web" ? (
+              <View style={styles.scanBlock}>
+                <Row gap={theme.space.sm} style={styles.scanRow}>
+                  <Button
+                    label={scanning ? "Reading label…" : "Scan label"}
+                    variant="secondary"
+                    loading={scanning}
+                    testID="scan-label-button"
+                    onPress={() => void scanLabel()}
+                  />
+                  {labelImage ? (
+                    <Image
+                      source={{ uri: labelImage.dataUrl }}
+                      style={styles.scanPreview}
+                      accessibilityLabel="Label preview"
+                    />
+                  ) : null}
+                  {labelImage ? (
+                    <Button
+                      label="Remove photo"
+                      variant="ghost"
+                      testID="remove-label-photo"
+                      onPress={() => {
+                        setLabelImage(null);
+                        setScanNote(null);
+                      }}
+                    />
+                  ) : null}
+                </Row>
+                {scanNote ? <Banner message={scanNote} tone="info" /> : null}
+              </View>
+            ) : null}
+
             <Row gap={6}>
               <Chip
                 label="Existing wine"
@@ -636,6 +721,9 @@ function WineResult({ wine, onPress }: { wine: WineListItem; onPress: () => void
 }
 
 const styles = StyleSheet.create({
+  scanBlock: { gap: theme.space.sm },
+  scanRow: { alignItems: "center", flexWrap: "wrap" },
+  scanPreview: { width: 56, height: 56, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceAlt },
   overlay: {
     flex: 1,
     backgroundColor: theme.colors.overlay,

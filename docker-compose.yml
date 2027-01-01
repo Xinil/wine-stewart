@@ -16,6 +16,15 @@ services:
       ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       TZ: ${TZ:-UTC}
+      # Label photo scanning (Beta 19). Point at your LiteLLM (OpenAI-compatible) endpoint.
+      VISION_API_URL: ${VISION_API_URL:-}
+      VISION_MODEL: ${VISION_MODEL:-image-processing}
+      VISION_API_KEY: ${VISION_API_KEY:-}
+      # Label photos are files on disk, not database blobs.
+      IMAGE_DIR: /app/data/images
+    volumes:
+      # Mount a host folder so photos survive container rebuilds.
+      - ${IMAGE_HOST_PATH:-./data/images}:/app/data/images
 
   # Optional containerized Postgres 16 for local development only.
   # Never started by `docker compose up`: pnpm db:docker:up passes --profile local-db.

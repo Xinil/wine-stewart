@@ -41,3 +41,17 @@ export function corsOrigin(): string | string[] {
     .map((value) => value.trim())
     .filter(Boolean);
 }
+
+/** Label OCR: a plain LiteLLM (OpenAI-compatible) vision call, not an agent turn. */
+export function visionConfig(): { url: string; model: string; key: string } | null {
+  const url = process.env.VISION_API_URL?.trim();
+  const model = process.env.VISION_MODEL?.trim();
+  const key = process.env.VISION_API_KEY?.trim();
+  if (!url || !model || !key) return null;
+  return { url: url.replace(/\/$/, ""), model, key };
+}
+
+/** Where label photos live on disk. Files, not database blobs. */
+export function imageDir(): string {
+  return process.env.IMAGE_DIR?.trim() || "/app/data/images";
+}
